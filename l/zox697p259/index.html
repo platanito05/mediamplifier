@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Libros</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2b2b2b; font-family: system-ui, sans-serif; color: #ddd; overflow: hidden; }
+  #stage { position: relative; height: calc(100% - 56px); perspective: 1600px; }
+  .card {
+    position: absolute; left: 50%; top: 50%; cursor: pointer;
+    transition: transform .8s cubic-bezier(.2,.9,.3,1.12), opacity .8s, filter .8s;
+    box-shadow: 0 12px 40px rgba(0,0,0,.55); transform-style: preserve-3d;
+  }
+  .card img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+  .card.side:hover { filter: brightness(.95) !important; }
+  .card.center { cursor: default; }
+  .card.center.open { box-shadow: none; }
+  .card.center.open img { visibility: hidden; }
+  #holder { position: absolute; left: 50%; top: 50%; z-index: 10; transition: transform .8s ease, opacity .3s; }
+  #holder.hidden { opacity: 0; pointer-events: none; }
+  .page { background: #fff; }
+  /* Papel ahuesado: tiñe el blanco de las páginas interiores (las tapas quedan igual).
+     "multiply" deja la tinta negra intacta y solo cambia el tono del papel. */
+  :root {
+    --papel: #f6f0e2;          /* tono ahuesado */
+    --textura-fuerza: .55;     /* 0 = sin textura, 1 = muy marcada */
+    /* Grano + fibras del papel, generados con ruido SVG (gris claro, se multiplica sobre la página) */
+    --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .5 0 0 0 0 .42 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --fibras: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6 0 0 0 0 .55 0 0 0 0 .45 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  }
+  .page:not([data-density="hard"])::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: var(--papel); mix-blend-mode: multiply;
+  }
+  .page:not([data-density="hard"])::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background-image: var(--grano), var(--fibras);
+    background-size: 300px 300px, 600px 600px;
+    mix-blend-mode: multiply; opacity: var(--textura-fuerza);
+  }
+  .page img { width: 100%; height: 100%; display: block; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+  #bar { height: 56px; display: flex; align-items: center; justify-content: center; gap: 16px; }
+  button { background: #444; color: #eee; border: 0; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 15px; }
+  button:hover { background: #555; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="holder" class="hidden"></div></div>
+<div id="bar">
+  <button id="prev">◀</button>
+  <span id="info"></span>
+  <button id="next">▶</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+<script>
+  const BOOKS = [
+    { dir: 'books/libro1', pages: 32 },
+    { dir: 'books/libro2', pages: 32 },
+    { dir: 'books/libro3', pages: 32 },
+  ];
+  const RATIO = 1075 / 1520;
+  const src = (b, i) => `${b.dir}/${String(i).padStart(2, '0')}.jpg`;
+
+  // ---- Medidas ----
+  const stage = document.getElementById('stage');
+  const holder = document.getElementById('holder');
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const portrait = W < H;
+  const pageW = Math.floor(Math.min(H * 0.86 * RATIO, portrait ? W * 0.62 : W * 0.31));
+  const pageH = Math.floor(pageW / RATIO);
+  const sideScale = portrait ? 0.3 : 0.5;
+  const GAP = portrait ? 10 : 36;            // separación entre portada y libros laterales
+  const sideW = pageW * sideScale;
+  const sideX = pageW / 2 + GAP + sideW / 2; // pegados a la portada
+
+  // ---- Tarjetas (portadas) ----
+  // pos: 'L' | 'C' | 'R'
+  const pos = ['C', 'L', 'R'];
+  const cards = BOOKS.map((b, i) => {
+    const c = document.createElement('div');
+    c.className = 'card';
+    Object.assign(c.style, { width: pageW + 'px', height: pageH + 'px', marginLeft: -pageW / 2 + 'px', marginTop: -pageH / 2 + 'px' });
+    c.innerHTML = `<img src="${src(b, 1)}" alt="Libro ${i + 1}">`;
+    c.addEventListener('click', () => { if (pos[i] !== 'C') select(i); });
+    stage.appendChild(c);
+    return c;
+  });
+
+  // Con el libro abierto, los laterales se corren hacia el borde para no quedar tapados
+  const sideXOpen = pageW + GAP + sideW / 2;
+  let spread = false;
+  function layout() {
+    const sx = spread && !portrait ? sideXOpen : sideX;
+    cards.forEach((c, i) => {
+      const p = pos[i];
+      c.classList.toggle('center', p === 'C');
+      c.classList.toggle('side', p !== 'C');
+      if (p === 'C') {
+        c.style.transform = 'translateX(0) translateZ(0) scale(1)';
+        c.style.opacity = 1; c.style.filter = 'brightness(1)'; c.style.zIndex = 5;
+      } else {
+        const s = p === 'L' ? -1 : 1;
+        c.style.transform = `translateX(${s * sx}px) rotateY(${-s * 22}deg) scale(${sideScale})`;
+        // z-index sobre el flipbook: su mitad vacía (cuando muestra la portada) tapaba los clics
+        c.style.opacity = .8; c.style.filter = 'brightness(.6)'; c.style.zIndex = 20;
+      }
+    });
+  }
+
+  // ---- Flipbook del libro seleccionado ----
+  let flip = null, current = -1, mountTimer;
+  const info = document.getElementById('info');
+
+  function unmount() {
+    clearTimeout(mountTimer);
+    holder.classList.add('hidden');
+    cards.forEach(c => c.classList.remove('open'));
+    if (flip) { try { flip.destroy(); } catch (e) {} flip = null; }
+    holder.innerHTML = '';
+    holder.style.transform = '';
+    info.textContent = '';
+  }
+
+  function mount(i) {
+    const b = BOOKS[i];
+    holder.innerHTML = '<div id="book"></div>';
+    const book = holder.firstChild;
+    for (let p = 1; p <= b.pages; p++) {
+      const d = document.createElement('div');
+      d.className = 'page';
+      if (p === 1 || p === b.pages) d.dataset.density = 'hard';
+      d.innerHTML = `<img src="${src(b, p)}" alt="Página ${p}">`;
+      book.appendChild(d);
+    }
+    const hw = portrait ? pageW : pageW * 2;
+    Object.assign(holder.style, { width: hw + 'px', height: pageH + 'px', marginLeft: -hw / 2 + 'px', marginTop: -pageH / 2 + 'px', transition: 'none' });
+    flip = new St.PageFlip(book, {
+      width: 1075, height: 1520, size: 'stretch',
+      minWidth: 150, maxWidth: 2000, minHeight: 200, maxHeight: 3000,
+      showCover: true, maxShadowOpacity: 0.5, mobileScrollSupport: false,
+      flippingTime: 800, usePortrait: true
+    });
+    flip.loadFromHTML(book.querySelectorAll('.page'));
+    const total = b.pages;
+    const update = () => {
+      const idx = flip.getCurrentPageIndex();
+      info.textContent = `${idx + 1} / ${total}`;
+      if (!portrait) {
+        // Portada y contratapa centradas cuando se ven solas
+        const shift = idx === 0 ? -pageW / 2 : idx >= total - 1 ? pageW / 2 : 0;
+        holder.style.transform = `translateX(${shift}px)`;
+      }
+      const s = idx > 0 && idx < total - 1;
+      if (s !== spread) { spread = s; layout(); }
+    };
+    flip.on('flip', update);
+    // Apenas empieza a girar la portada (o la contratapa), el libro se centra y los
+    // laterales se corren, para que la hoja en movimiento no pase por encima de ellos.
+    flip.on('changeState', e => {
+      if (e.data === 'user_fold' || e.data === 'flipping') {
+        if (!portrait) holder.style.transform = 'translateX(0px)';
+        if (!spread) { spread = true; layout(); }
+      } else if (e.data === 'read') {
+        update(); // si se soltó la hoja sin terminar de girar, vuelve a su lugar
+      }
+    });
+    update();
+    requestAnimationFrame(() => {
+      holder.style.transition = '';
+      holder.classList.remove('hidden');
+      cards[i].classList.add('open');
+    });
+  }
+
+  function select(i) {
+    const prev = pos.indexOf('C');
+    if (prev !== -1 && prev !== i) { pos[prev] = pos[i]; }
+    pos[i] = 'C';
+    current = i;
+    spread = false;
+    unmount();
+    layout();
+    // Espera a que la portada llegue al centro antes de activar el libro
+    mountTimer = setTimeout(() => mount(i), 820);
+  }
+
+  layout();
+  current = 0;
+  mount(0);
+
+  document.getElementById('prev').onclick = () => flip && flip.flipPrev();
+  document.getElementById('next').onclick = () => flip && flip.flipNext();
+  document.addEventListener('keydown', e => {
+    if (!flip) return;
+    if (e.key === 'ArrowRight') flip.flipNext();
+    if (e.key === 'ArrowLeft') flip.flipPrev();
+  });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => location.reload(), 300); });
+</script>
+</body>
+</html>
