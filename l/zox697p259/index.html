@@ -8,7 +8,11 @@
 <title>Libros</title>
 <style>
   html, body { margin: 0; height: 100%; background: #2b2b2b; font-family: system-ui, sans-serif; color: #ddd; overflow: hidden; }
-  #stage { position: relative; height: calc(100% - 56px); perspective: 1600px; }
+  /* Video de fondo en loop, detrás de todo */
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; }
+  /* Velo oscuro sobre el video para que los libros resalten (0 = sin velo) */
+  #veil { position: fixed; inset: 0; background: rgba(0,0,0,.2); z-index: 0; pointer-events: none; }
+  #stage { position: relative; z-index: 1; height: calc(100% - 56px); perspective: 1600px; }
   .card {
     position: absolute; left: 50%; top: 50%; cursor: pointer;
     transition: transform .8s cubic-bezier(.2,.9,.3,1.12), opacity .8s, filter .8s;
@@ -42,12 +46,14 @@
     mix-blend-mode: multiply; opacity: var(--textura-fuerza);
   }
   .page img { width: 100%; height: 100%; display: block; object-fit: cover; user-select: none; -webkit-user-drag: none; }
-  #bar { height: 56px; display: flex; align-items: center; justify-content: center; gap: 16px; }
+  #bar { position: relative; z-index: 1; text-shadow: 0 1px 3px rgba(0,0,0,.8); height: 56px; display: flex; align-items: center; justify-content: center; gap: 16px; }
   button { background: #444; color: #eee; border: 0; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 15px; }
   button:hover { background: #555; }
 </style>
 </head>
 <body>
+<video id="bg" src="fondo.mp4" poster="fondo.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video>
+<div id="veil"></div>
 <div id="stage"><div id="holder" class="hidden"></div></div>
 <div id="bar">
   <button id="prev">◀</button>
@@ -56,6 +62,13 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <script>
+  // Asegura que el video de fondo arranque (algunos navegadores frenan el autoplay)
+  const bg = document.getElementById('bg');
+  const playBg = () => bg.play().catch(() => {});
+  playBg();
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, playBg, { once: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) playBg(); });
+
   const BOOKS = [
     { dir: 'books/libro1', pages: 32 },
     { dir: 'books/libro2', pages: 32 },
