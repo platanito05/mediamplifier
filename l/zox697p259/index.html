@@ -49,6 +49,11 @@
   #bar { position: relative; z-index: 1; text-shadow: 0 1px 3px rgba(0,0,0,.8); height: 56px; display: flex; align-items: center; justify-content: center; gap: 16px; }
   button { background: #444; color: #eee; border: 0; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 15px; }
   button:hover { background: #555; }
+  #close { margin-left: 12px; }
+  /* Vista de los tres libros (sin ninguno abierto): se ocultan los controles de lectura */
+  body.browsing #bar > * { opacity: 0; pointer-events: none; }
+  #bar > * { transition: opacity .3s; }
+  body.browsing .card:hover { filter: brightness(1.1) !important; }
 </style>
 </head>
 <body>
@@ -59,6 +64,7 @@
   <button id="prev">◀</button>
   <span id="info"></span>
   <button id="next">▶</button>
+  <button id="close" title="Salir (Esc)" aria-label="Salir de la lectura">✕</button>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
 <script>
@@ -97,7 +103,7 @@
     c.className = 'card';
     Object.assign(c.style, { width: pageW + 'px', height: pageH + 'px', marginLeft: -pageW / 2 + 'px', marginTop: -pageH / 2 + 'px' });
     c.innerHTML = `<img src="${src(b, 1)}" alt="Libro ${i + 1}">`;
-    c.addEventListener('click', () => { if (pos[i] !== 'C') select(i); });
+    c.addEventListener('click', () => { if (browsing || pos[i] !== 'C') select(i); });
     stage.appendChild(c);
     return c;
   });
@@ -105,7 +111,20 @@
   // Con el libro abierto, los laterales se corren hacia el borde para no quedar tapados
   const sideXOpen = pageW + GAP + sideW / 2;
   let spread = false;
+  // Vista de los tres libros en fila, todos iguales (después de apretar ✕)
+  let browsing = false;
+  const browseScale = portrait ? 0.32 : 0.62;
+  const browseX = pageW * browseScale + GAP * 1.2;
   function layout() {
+    document.body.classList.toggle('browsing', browsing);
+    if (browsing) {
+      cards.forEach((c, i) => {
+        c.classList.remove('center'); c.classList.add('side');
+        c.style.transform = `translateX(${(i - 1) * browseX}px) rotateY(0deg) scale(${browseScale})`;
+        c.style.opacity = 1; c.style.filter = 'brightness(.9)'; c.style.zIndex = 20;
+      });
+      return;
+    }
     const sx = spread && !portrait ? sideXOpen : sideX;
     cards.forEach((c, i) => {
       const p = pos[i];
@@ -189,8 +208,15 @@
   }
 
   function select(i) {
-    const prev = pos.indexOf('C');
-    if (prev !== -1 && prev !== i) { pos[prev] = pos[i]; }
+    if (browsing) {
+      // Desde la fila: el elegido va al centro y los otros quedan a cada lado en su orden
+      browsing = false;
+      const others = [0, 1, 2].filter(k => k !== i);
+      pos[others[0]] = 'L'; pos[others[1]] = 'R';
+    } else {
+      const prev = pos.indexOf('C');
+      if (prev !== -1 && prev !== i) { pos[prev] = pos[i]; }
+    }
     pos[i] = 'C';
     current = i;
     spread = false;
@@ -204,9 +230,19 @@
   current = 0;
   mount(0);
 
+  // ✕: cierra el libro y vuelve a la fila de los tres
+  function exitReading() {
+    if (browsing) return;
+    browsing = true; spread = false; current = -1;
+    unmount();
+    layout();
+  }
+
   document.getElementById('prev').onclick = () => flip && flip.flipPrev();
   document.getElementById('next').onclick = () => flip && flip.flipNext();
+  document.getElementById('close').onclick = exitReading;
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') return exitReading();
     if (!flip) return;
     if (e.key === 'ArrowRight') flip.flipNext();
     if (e.key === 'ArrowLeft') flip.flipPrev();
