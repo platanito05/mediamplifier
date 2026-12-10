@@ -226,9 +226,9 @@
     mountTimer = setTimeout(() => mount(i), 820);
   }
 
+  // Arranca con los tres libros en fila, sin ninguno abierto
+  browsing = true;
   layout();
-  current = 0;
-  mount(0);
 
   // ✕: cierra el libro y vuelve a la fila de los tres
   function exitReading() {
