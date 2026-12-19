@@ -1,0 +1,726 @@
+/* mediamplifier: el homepage es un computador de los 90.
+   Coordenadas: la escena (#pc) usa los píxeles de la foto, y #os es un escritorio
+   virtual de 560 px de ancho que se escala hasta calzar en el vidrio. */
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const crea = (tag, clase, html) => {
+    const e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (html != null) e.innerHTML = html;
+    return e;
+  };
+  const limita = (v, a, b) => Math.max(a, Math.min(b, v));
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+
+  const CUERPO = { x: 305, y: 117, w: 1391, h: 1180 };
+  const GABINETE = { x: 484, w: 1028 };
+  const VIDRIO = { x: 680, y: 211, w: 646, h: 501 };
+  const ANCHO_VIRTUAL = 560;
+  const IG = 'https://instagram.com/mediamplifier';
+
+  const cuerpo = document.body;
+  const pc = $('#pc'), os = $('#os'), lista = $('#iconos'), zona = $('#ventanas');
+  const tareas = $('#tareas'), menuInicio = $('#inicio-menu'), contextual = $('#contextual'), aviso = $('#aviso');
+  const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const params = new URLSearchParams(location.search);
+
+  let cerca = false, compacto = false, W = ANCHO_VIRTUAL, H = 434, escala = 1;
+  let encendido = true, ultimoPuntero = 'mouse', turno = 0;
+
+  /* ── Cámara ── */
+  const barraAlto = () => $('#barra').offsetHeight;
+
+  function encuadrar(animar) {
+    const vw = innerWidth, vh = innerHeight;
+    compacto = Math.min(vw, vh) < 600;
+    cuerpo.classList.toggle('compacto', compacto);
+    let cx, cy;
+    if (!cerca) {
+      const arriba = 58, abajo = 30;
+      const ancho = vw < vh ? GABINETE.w * 1.06 : CUERPO.w * 1.06;
+      escala = Math.min(vw / ancho, (vh - arriba - abajo) / CUERPO.h);
+      cx = CUERPO.x + CUERPO.w / 2;
+      cy = CUERPO.y + CUERPO.h / 2 - (arriba - abajo) / 2 / escala;
+    } else {
+      escala = compacto
+        ? Math.max(vw / VIDRIO.w, vh / VIDRIO.h) * 1.01
+        : Math.min(vw * .9 / VIDRIO.w, vh * .9 / VIDRIO.h);
+      cx = VIDRIO.x + VIDRIO.w / 2;
+      cy = VIDRIO.y + VIDRIO.h / 2 + (compacto ? 0 : 5);
+    }
+    pc.classList.toggle('mueve', !!animar && !calma);
+    pc.style.transform = `translate(${vw / 2 - cx * escala}px, ${vh / 2 - cy * escala}px) scale(${escala})`;
+  }
+
+  function medir() {
+    const lleno = compacto && cerca;
+    W = lleno ? innerWidth : ANCHO_VIRTUAL;
+    H = lleno ? innerHeight : Math.round(ANCHO_VIRTUAL * VIDRIO.h / VIDRIO.w);
+    const k = lleno ? 1 / escala : VIDRIO.w / W;
+    os.style.width = W + 'px';
+    os.style.height = H + 'px';
+    os.style.transform = lleno
+      ? `translate(${(VIDRIO.w - W * k) / 2}px, ${(VIDRIO.h - H * k) / 2}px) scale(${k})`
+      : `scale(${k})`;
+    flecha();
+  }
+
+  async function mover(a) {
+    if (a === cerca) return;
+    const mio = ++turno;
+    cerca = a;
+    cerrarMenus();
+    cuerpo.classList.toggle('cerca', cerca);
+    const lupa = $('#lupa');
+    lupa.title = cerca ? 'Alejar' : 'Acercar';
+    lupa.setAttribute('aria-label', lupa.title);
+    $('img', lupa).src = `images/iconos/${cerca ? 'alejar' : 'acercar'}.png`;
+    encuadrar(true);
+    if (!compacto) { flecha(); return; }
+    // En teléfono la pantalla cambia de resolución: negro un instante, como un monitor real.
+    cuerpo.classList.add('cambio-modo');
+    await espera(calma ? 0 : 900);
+    if (mio !== turno) return;
+    medir();
+    organizar();
+    cuerpo.classList.remove('cambio-modo');
+  }
+
+  addEventListener('resize', () => {
+    const antes = compacto;
+    encuadrar(false);
+    medir();
+    if (compacto || antes !== compacto) organizar();
+  });
+
+  // Estado al empezar el clic: así "Alejar" o "Apagar" no se deshacen cuando el mismo clic llega a la escena.
+  let previo = {};
+  addEventListener('click', () => { previo = { encendido, cerca }; }, true);
+
+  $('#mesa').addEventListener('click', e => {
+    // composedPath y no closest: al cerrar una ventana, su botón ya no está en el DOM cuando el clic llega aquí.
+    const ruta = e.composedPath();
+    if (ruta.includes($('#encendido'))) return;
+    if (ruta.includes($('#vidrio'))) {
+      if (!previo.encendido) encender();
+      else if (compacto && !previo.cerca) mover(true);
+      return;
+    }
+    if (cerca) return mover(false);
+    if (compacto) return mover(true); // en teléfono, cualquier toque entra
+    const r = pc.getBoundingClientRect();
+    const x = (e.clientX - r.left) / escala, y = (e.clientY - r.top) / escala;
+    if (x > CUERPO.x && x < CUERPO.x + CUERPO.w && y > CUERPO.y && y < CUERPO.y + CUERPO.h) mover(true);
+  });
+
+  /* Cursor de flecha, dibujado pixel a pixel y escalado a la resolución del monitor */
+  const FLECHA = ['X', 'XX', 'X.X', 'X..X', 'X...X', 'X....X', 'X.....X', 'X......X', 'X.......X', 'X........X',
+    'X.....XXXXX', 'X..X..X', 'X.X X..X', 'XX  X..X', 'X    X..X', '     X..X', '      XX'];
+  function flecha() {
+    if (matchMedia('(pointer: coarse)').matches) return;
+    const n = limita(Math.round((compacto && cerca ? 1 : VIDRIO.w / W * escala) * 2), 2, 5);
+    const c = document.createElement('canvas');
+    c.width = 12 * n; c.height = 18 * n;
+    const g = c.getContext('2d');
+    FLECHA.forEach((fila, y) => [...fila].forEach((p, x) => {
+      if (p === ' ') return;
+      g.fillStyle = p === 'X' ? '#000' : '#fff';
+      g.fillRect(x * n, y * n, n, n);
+    }));
+    os.style.setProperty('--flecha', `image-set(url(${c.toDataURL()}) 2x) 0 0, default`);
+  }
+
+  const punto = e => {
+    const r = os.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+  };
+
+  function arrastrar(e, alMover, alSoltar) {
+    const ini = punto(e);
+    let movido = false;
+    const mv = ev => {
+      const p = punto(ev), dx = p.x - ini.x, dy = p.y - ini.y;
+      if (!movido && Math.hypot(dx, dy) < 3) return;
+      movido = true;
+      alMover(dx, dy, p, ev);
+    };
+    const up = ev => {
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      alSoltar?.(movido, punto(ev), ev);
+    };
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+  }
+
+  /* ── Archivos: se leen del HTML ── */
+  const archivos = [];
+  const carpetas = {
+    golf: { nombre: 'Golf', hijos: [] },
+    fotografia: { nombre: 'Fotografía', hijos: [] },
+    papelera: { nombre: 'Papelera', hijos: [] },
+  };
+
+  function vestir(a) {
+    const img = $('img', a), nombre = $('span', a);
+    a.className = 'icono ' + (a.dataset.w ? 'foto' : 'sis');
+    a.draggable = false;
+    nombre.className = 'nombre';
+    const caja = crea('span', 'caja'), figura = crea('span', 'figura');
+    figura.append(img); caja.append(figura); a.prepend(caja);
+    let item;
+    if (a.dataset.w) {
+      item = { tipo: 'foto', src: a.getAttribute('href'), mini: img.getAttribute('src'), w: +a.dataset.w, h: +a.dataset.h, proyecto: +a.dataset.proyecto };
+      archivos.push(item);
+    } else if (a.dataset.carpeta) {
+      item = { tipo: 'carpeta', clave: a.dataset.carpeta, proyecto: +a.dataset.proyecto || 0 };
+    } else item = { tipo: 'enlace', href: a.href };
+    item.nombre = nombre.textContent;
+    nombre.innerHTML = nombre.innerHTML.replace(/\.jpg$/, '<wbr>.jpg'); // que la extensión no se corte a la mitad
+    item.icono = a;
+    a.item = item;
+    return item;
+  }
+
+  const enEscritorio = Array.from(lista.children);
+  enEscritorio.forEach(li => {
+    const item = vestir($('a', li));
+    item.li = li;
+    li.item = item;
+    if (item.tipo === 'carpeta') $$(':scope > ul a', li).forEach(a => carpetas[item.clave].hijos.push(vestir(a)));
+  });
+  const liPapelera = enEscritorio.find(li => li.item.clave === 'papelera');
+
+  function organizar() {
+    const lleno = compacto && cerca;
+    const alto = H - barraAlto();
+    const vis = enEscritorio.filter(li => !li.hidden);
+    const trabajos = vis.filter(li => !li.classList.contains('sistema'));
+    const sistema = vis.filter(li => li.classList.contains('sistema'));
+    const poner = (li, x, y, w) => Object.assign(li.style, { left: x + 'px', top: y + 'px', width: w ? w + 'px' : '' });
+    if (lleno) {
+      const cols = Math.max(4, Math.floor((W - 8) / 92)), cw = (W - 8) / cols;
+      [...trabajos, ...sistema].forEach((li, i) => poner(li, 4 + (i % cols) * cw, 10 + Math.floor(i / cols) * 98, cw));
+      return;
+    }
+    const ch = 79, filas = Math.floor((alto - 6) / ch);
+    trabajos.forEach((li, i) => poner(li, 5 + Math.floor(i / filas) * 77, 7 + (i % filas) * ch));
+    sistema.forEach((li, i) => poner(li, W - 79, alto - (sistema.length - i) * ch + 2));
+  }
+
+  /* ── Selección y aperturas ── */
+  const elegir = (icono, sumar) => {
+    if (!sumar) $$('.elegido', os).forEach(x => x.classList.remove('elegido'));
+    icono?.classList.add('elegido');
+  };
+
+  function abrir(item) {
+    aviso.hidden = true;
+    abrir.hecho = true;
+    if (item.tipo === 'enlace') return void window.open(item.href, '_blank', 'noopener');
+    if (!cerca) mover(true);
+    if (item.tipo === 'carpeta') abrirCarpeta(item.clave);
+    else abrirFoto(item);
+  }
+
+  os.addEventListener('pointerdown', e => {
+    ultimoPuntero = e.pointerType || 'mouse';
+    if (!e.target.closest('.menu, #inicio')) cerrarMenus();
+    aviso.hidden = true;
+    if (e.button !== 0) return;
+    const icono = e.target.closest('.icono');
+    if (ultimoPuntero !== 'mouse') return;
+    if (icono) {
+      if (!icono.classList.contains('elegido')) elegir(icono, e.ctrlKey || e.metaKey || e.shiftKey);
+      if (lista.contains(icono)) moverIconos(e, icono);
+    } else if (e.target === lista) {
+      elegir(null);
+      enlazar(e);
+    } else if (e.target.closest('.carpeta-vista')) elegir(null);
+  });
+
+  let recienArrastrado = false;
+  function moverIconos(e, icono) {
+    const grupo = $$('#iconos .elegido').map(a => ({ li: a.parentNode, x: parseFloat(a.parentNode.style.left), y: parseFloat(a.parentNode.style.top) }));
+    const borrables = grupo.filter(g => !g.li.classList.contains('sistema'));
+    const sobrePapelera = p => {
+      const x = parseFloat(liPapelera.style.left), y = parseFloat(liPapelera.style.top);
+      return borrables.length > 0 && !grupo.some(g => g.li === liPapelera) && p.x > x && p.x < x + 74 && p.y > y && p.y < y + 74;
+    };
+    arrastrar(e, (dx, dy, p) => {
+      grupo.forEach(g => {
+        g.li.classList.add('arrastra');
+        g.li.style.left = limita(g.x + dx, -20, W - 50) + 'px';
+        g.li.style.top = limita(g.y + dy, -10, H - barraAlto() - 50) + 'px';
+      });
+      liPapelera.firstElementChild.classList.toggle('recibe', sobrePapelera(p));
+    }, (movido, p) => {
+      grupo.forEach(g => g.li.classList.remove('arrastra'));
+      liPapelera.firstElementChild.classList.remove('recibe');
+      if (!movido) return;
+      recienArrastrado = true;
+      setTimeout(() => { recienArrastrado = false; });
+      if (sobrePapelera(p)) {
+        grupo.forEach(g => { g.li.style.left = g.x + 'px'; g.li.style.top = g.y + 'px'; });
+        botar(borrables.map(g => g.li));
+      }
+    });
+  }
+
+  function enlazar(e) {
+    const a = punto(e), lazo = crea('div');
+    lazo.id = 'lazo';
+    arrastrar(e, (dx, dy) => {
+      const x = Math.min(a.x, a.x + dx), y = Math.min(a.y, a.y + dy), w = Math.abs(dx), h = Math.abs(dy);
+      if (!lazo.isConnected) os.append(lazo);
+      Object.assign(lazo.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+      enEscritorio.forEach(li => {
+        const ix = li.offsetLeft, iy = li.offsetTop;
+        li.firstElementChild.classList.toggle('elegido', !li.hidden && ix + 60 > x && ix + 14 < x + w && iy + 66 > y && iy + 6 < y + h);
+      });
+    }, () => lazo.remove());
+  }
+
+  os.addEventListener('click', e => {
+    const icono = e.target.closest('.icono');
+    if (!icono) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return void e.preventDefault();
+    e.preventDefault();
+    if (recienArrastrado) return;
+    if (e.detail === 0 || ultimoPuntero !== 'mouse') { elegir(icono); return abrir(icono.item); }
+    if (e.detail === 1) {
+      elegir(icono);
+      if (!abrir.hecho) avisar(icono);
+    }
+  });
+  os.addEventListener('dblclick', e => {
+    const icono = e.target.closest('.icono');
+    if (icono && ultimoPuntero === 'mouse') abrir(icono.item);
+  });
+  os.addEventListener('focusin', e => {
+    const icono = e.target.closest?.('.icono');
+    if (icono && icono.matches(':focus-visible')) elegir(icono);
+  });
+
+  let relojAviso;
+  function avisar(icono) {
+    clearTimeout(relojAviso);
+    relojAviso = setTimeout(() => {
+      if (abrir.hecho || !icono.classList.contains('elegido')) return;
+      const r = icono.getBoundingClientRect(), p = punto({ clientX: r.left, clientY: r.bottom });
+      aviso.textContent = 'Doble clic para abrir';
+      aviso.hidden = false;
+      aviso.style.left = limita(p.x + 10, 2, W - aviso.offsetWidth - 2) + 'px';
+      aviso.style.top = limita(p.y + 2, 2, H - 48) + 'px';
+      relojAviso = setTimeout(() => { aviso.hidden = true; }, 2600);
+    }, 450);
+  }
+
+  /* ── Ventanas ── */
+  const ventanas = [];
+  let capa = 1, cascada = 0, activa = null;
+  const GLIFO = {
+    min: '<path d="M0 6h6v2H0z"/>',
+    max: '<path d="M0 0h8v8H0zM1 2v5h6V2z" fill-rule="evenodd"/>',
+    cerrar: '<path d="M0 0h2v1h1v1h2V1h1V0h2v1H7v1H6v1H5v2h1v1h1v1h1v1H6V7H5V6H3v1H2v1H0V7h1V6h1V5h1V3H2V2H1V1H0z"/>',
+  };
+  const boton = (v, texto) => `<button data-v="${v}" aria-label="${texto}"><svg viewBox="0 0 8 8">${GLIFO[v]}</svg></button>`;
+
+  function crearVentana({ clave, titulo, icono, w, h, alCerrar }) {
+    const el = crea('section', 'ventana');
+    el.tabIndex = -1;
+    el.setAttribute('role', 'dialog');
+    el.innerHTML = `<div class="titulo"><img alt=""><span></span>${boton('min', 'Minimizar')}${boton('max', 'Maximizar')}${boton('cerrar', 'Cerrar')}</div>`;
+    const tirador = crea('i', 'tirador');
+    el.append(tirador);
+    const tarea = crea('button', '', '<img alt=""><span></span>');
+    const v = { el, tarea, clave, alCerrar, tocada: false };
+    v.agregar = (...n) => tirador.before(...n);
+    v.rotular = (t, src) => {
+      $('.titulo span', el).textContent = $('span', tarea).textContent = t;
+      $('.titulo img', el).src = $('img', tarea).src = src;
+      el.setAttribute('aria-label', t);
+    };
+    v.medida = (w, h, centrar) => {
+      const maxH = H - barraAlto();
+      w = Math.min(w, W); h = Math.min(h, maxH);
+      let x, y;
+      if (centrar) {
+        const d = (cascada++ % 6) * 14;
+        x = (W - w) / 2 + (compacto ? 0 : 45) + d; y = Math.max(0, (maxH - h) / 2 - 12) + d;
+      } else {
+        x = parseFloat(el.style.left) + (el.offsetWidth - w) / 2; y = parseFloat(el.style.top);
+      }
+      Object.assign(el.style, { width: w + 'px', height: h + 'px', left: limita(x, 0, W - w) + 'px', top: limita(y, 0, maxH - h) + 'px' });
+    };
+    v.rotular(titulo, icono);
+    zona.append(el);
+    tareas.append(tarea);
+    ventanas.push(v);
+    v.medida(w, h, true);
+
+    el.addEventListener('pointerdown', () => activar(v), true);
+    el.addEventListener('focusin', () => { if (activa !== v) activar(v); });
+    $('.titulo', el).addEventListener('pointerdown', e => {
+      if (e.button || e.target.closest('button') || el.classList.contains('max') || compacto) return;
+      const x = el.offsetLeft, y = el.offsetTop;
+      arrastrar(e, (dx, dy) => {
+        el.style.left = limita(x + dx, 40 - el.offsetWidth, W - 40) + 'px';
+        el.style.top = limita(y + dy, 0, H - barraAlto() - 20) + 'px';
+      });
+    });
+    tirador.addEventListener('pointerdown', e => {
+      const w0 = el.offsetWidth, h0 = el.offsetHeight;
+      v.tocada = true;
+      arrastrar(e, (dx, dy) => {
+        el.style.width = limita(w0 + dx, 150, W) + 'px';
+        el.style.height = limita(h0 + dy, 90, H - barraAlto()) + 'px';
+      });
+    });
+    $('.titulo', el).addEventListener('dblclick', e => { if (!e.target.closest('button')) maximizar(v); });
+    $('.titulo', el).addEventListener('click', e => {
+      const que = e.target.closest('button')?.dataset.v;
+      if (que === 'min') minimizar(v);
+      if (que === 'max') maximizar(v);
+      if (que === 'cerrar') cerrar(v);
+    });
+    tarea.addEventListener('click', () => activa === v ? minimizar(v) : activar(v));
+    activar(v);
+    el.focus({ preventScroll: true });
+    return v;
+  }
+
+  function activar(v) {
+    activa = v;
+    ventanas.forEach(o => {
+      o.el.classList.toggle('activa', o === v);
+      o.tarea.classList.toggle('activa', o === v);
+    });
+    if (v) { v.el.classList.remove('min'); v.el.style.zIndex = ++capa; }
+    rutear();
+  }
+  const siguiente = () => ventanas.filter(o => !o.el.classList.contains('min')).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0] || null;
+  function minimizar(v) { v.el.classList.add('min'); activar(siguiente()); }
+  function maximizar(v) { v.el.classList.toggle('max'); }
+  function cerrar(v) {
+    v.el.remove(); v.tarea.remove();
+    ventanas.splice(ventanas.indexOf(v), 1);
+    v.alCerrar?.();
+    activar(siguiente());
+    if (!activa) (v.foco?.isConnected ? v.foco : null)?.focus({ preventScroll: true });
+  }
+
+  // La dirección sigue siendo ?project=N, así los enlaces antiguos a cada trabajo funcionan igual.
+  function rutear() {
+    const n = activa?.item?.proyecto;
+    const url = n ? `?project=${n}` : location.pathname;
+    if (rutear.listo) history.replaceState(null, '', url);
+  }
+
+  /* ── Visor de imágenes ── */
+  const precarga = item => { new Image().src = item.src; };
+
+  function abrirFoto(item) {
+    const ya = ventanas.find(v => v.item === item);
+    if (ya) { activar(ya); return; }
+    const tam = () => {
+      const marcoW = 10, marcoH = 53, maxH = H - barraAlto() - 6 - marcoH, maxW = W * .78 - marcoW;
+      const k = Math.min(maxH / v.item.h, maxW / v.item.w);
+      return [Math.max(206, v.item.w * k + marcoW), v.item.h * k + marcoH];
+    };
+    let v = { item };
+    const [w, h] = tam();
+    v = crearVentana({ titulo: item.nombre, icono: 'images/iconos/imagen.png', w, h });
+    v.foco = item.icono;
+
+    const lienzo = crea('div', 'lienzo ajustada'), img = crea('img');
+    lienzo.append(img);
+    const pie = crea('div', 'pie', `
+      <button data-i="-1" aria-label="Anterior"><svg width="5" height="9" viewBox="0 0 5 9" shape-rendering="crispEdges"><path d="M4 0h1v9H4V8H3V7H2V6H1V5H0V4h1V3h1V2h1V1h1z"/></svg></button>
+      <button data-i="1" aria-label="Siguiente"><svg width="5" height="9" viewBox="0 0 5 9" shape-rendering="crispEdges"><path d="M0 0h1v1h1v1h1v1h1v1h1v1H4v1H3v1H2v1H1v1H0z"/></svg></button>
+      <span class="dato"></span><button data-z>Ampliar</button>`);
+    v.agregar(lienzo, pie);
+
+    v.mostrar = it => {
+      v.item = it;
+      v.rotular(it.nombre, 'images/iconos/imagen.png');
+      ajustar();
+      img.style.backgroundImage = `url("${it.mini}")`;
+      img.alt = it.nombre.replace(/\.jpg$/, '');
+      img.width = it.w; img.height = it.h;
+      img.src = it.src;
+      const i = archivos.indexOf(it), n = archivos.length;
+      $('.dato', pie).textContent = `${i + 1} de ${n}`;
+      img.onload = () => { precarga(archivos[(i + 1) % n]); precarga(archivos[(i + n - 1) % n]); };
+      rutear();
+    };
+    v.pasar = d => {
+      v.mostrar(archivos[(archivos.indexOf(v.item) + d + archivos.length) % archivos.length]);
+      if (!v.tocada && !v.el.classList.contains('max')) v.medida(...tam(), false);
+    };
+    const ajustar = () => {
+      lienzo.className = 'lienzo ajustada';
+      img.style.width = '';
+      $('[data-z]', pie).textContent = 'Ampliar';
+    };
+    const ampliar = (fx = .5, fy = .5) => {
+      const natural = v.item.w / (compacto ? 1 : VIDRIO.w / W * escala);
+      const base = Math.min(lienzo.clientWidth, lienzo.clientHeight * v.item.w / v.item.h);
+      const ancho = Math.max(base * 2, Math.min(natural, base * 4));
+      lienzo.className = 'lienzo ampliada';
+      img.style.width = ancho + 'px';
+      lienzo.scrollLeft = fx * ancho - lienzo.clientWidth / 2;
+      lienzo.scrollTop = fy * ancho * v.item.h / v.item.w - lienzo.clientHeight / 2;
+      $('[data-z]', pie).textContent = 'Ajustar';
+    };
+    const alternar = (fx, fy) => lienzo.classList.contains('ampliada') ? ajustar() : ampliar(fx, fy);
+
+    pie.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if ('z' in b.dataset) alternar(); else v.pasar(+b.dataset.i);
+    });
+    lienzo.addEventListener('dblclick', e => {
+      const r = lienzo.getBoundingClientRect(), rel = v.item.w / v.item.h;
+      const iw = Math.min(r.width, r.height * rel), ih = iw / rel;
+      alternar(limita((e.clientX - r.left - (r.width - iw) / 2) / iw, 0, 1), limita((e.clientY - r.top - (r.height - ih) / 2) / ih, 0, 1));
+    });
+    lienzo.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      if (lienzo.classList.contains('ampliada')) {
+        if (e.pointerType !== 'mouse' || e.target !== img) return;
+        const x = lienzo.scrollLeft, y = lienzo.scrollTop;
+        arrastrar(e, (dx, dy) => { lienzo.scrollLeft = x - dx; lienzo.scrollTop = y - dy; });
+      } else if (e.pointerType !== 'mouse') {
+        let d = 0;
+        arrastrar(e, dx => { d = dx; }, () => { if (Math.abs(d) > 40) v.pasar(d < 0 ? 1 : -1); });
+      }
+    });
+    v.mostrar(item);
+  }
+
+  /* ── Carpetas y papelera ── */
+  function abrirCarpeta(clave) {
+    const ya = ventanas.find(v => v.clave === clave);
+    if (ya) { activar(ya); return; }
+    const papelera = clave === 'papelera';
+    const icono = () => papelera ? iconoPapelera() : 'images/iconos/carpeta.png';
+    const v = crearVentana({ clave, titulo: carpetas[clave].nombre, icono: icono(), w: 270, h: 190 });
+    const vista = crea('div', 'carpeta-vista');
+    const pie = crea('div', 'pie', '<span class="dato"></span>' + (papelera ? '<button>Restaurar todo</button>' : ''));
+    v.agregar(vista, pie);
+    if (papelera) $('button', pie).addEventListener('click', () => restaurar(carpetas.papelera.hijos.slice()));
+    v.pintar = () => {
+      const hijos = carpetas[clave].hijos;
+      vista.replaceChildren(...hijos.map(it => {
+        const a = it.icono.cloneNode(true);
+        a.classList.remove('elegido');
+        a.item = it;
+        return a;
+      }));
+      if (!hijos.length) vista.append(crea('p', '', papelera ? 'La papelera está vacía.' : 'Esta carpeta está vacía.'));
+      $('.dato', pie).textContent = hijos.length === 1 ? '1 objeto' : `${hijos.length} objetos`;
+      if (papelera) { $('button', pie).disabled = !hijos.length; v.rotular('Papelera', icono()); }
+    };
+    v.foco = enEscritorio.find(li => li.item.clave === clave)?.item.icono;
+    v.pintar();
+  }
+
+  const iconoPapelera = () => `images/iconos/papelera${carpetas.papelera.hijos.length ? '-llena' : ''}.png`;
+  function refrescarPapelera() {
+    $('img', liPapelera).src = iconoPapelera();
+    ventanas.find(v => v.clave === 'papelera')?.pintar();
+  }
+  function botar(lis) {
+    lis.forEach(li => {
+      li.hidden = true;
+      li.item.icono.classList.remove('elegido');
+      carpetas.papelera.hijos.push(li.item);
+    });
+    refrescarPapelera();
+  }
+  function restaurar(items) {
+    items.forEach(it => {
+      it.li.hidden = false;
+      carpetas.papelera.hijos.splice(carpetas.papelera.hijos.indexOf(it), 1);
+    });
+    if (compacto) organizar();
+    refrescarPapelera();
+  }
+
+  /* ── Menús ── */
+  const botonInicio = $('#inicio');
+  function cerrarMenus() {
+    menuInicio.hidden = contextual.hidden = true;
+    botonInicio.setAttribute('aria-expanded', 'false');
+  }
+  botonInicio.addEventListener('click', () => {
+    const abre = menuInicio.hidden;
+    cerrarMenus();
+    menuInicio.hidden = !abre;
+    botonInicio.setAttribute('aria-expanded', String(abre));
+    if (abre && botonInicio.matches(':focus-visible')) $('button', menuInicio).focus();
+  });
+  const ACCIONES = {
+    fotografia: () => { if (!cerca) mover(true); abrirCarpeta('fotografia'); },
+    instagram: () => window.open(IG, '_blank', 'noopener'),
+    minimizar: () => { ventanas.forEach(v => v.el.classList.add('min')); activar(null); },
+    organizar,
+    apagar: () => apagar(),
+  };
+  menuInicio.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    cerrarMenus();
+    ACCIONES[b.dataset.accion]();
+  });
+
+  os.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (e.target.closest('#barra, .menu, #arranque, .titulo, .pie')) return;
+    const icono = e.target.closest('.icono');
+    let opciones;
+    if (icono) {
+      const it = icono.item, enPapelera = carpetas.papelera.hijos.includes(it);
+      if (!icono.classList.contains('elegido')) elegir(icono);
+      opciones = [['Abrir', () => abrir(it)]];
+      if (it.tipo === 'foto') opciones.push(['Usar como papel tapiz', () => tapizar(it)]);
+      if (enPapelera) opciones.push(null, ['Restaurar', () => restaurar([it])]);
+      else if (it.li && !it.li.classList.contains('sistema')) {
+        opciones.push(null, ['Eliminar', () => botar($$('#iconos .elegido').map(a => a.parentNode).filter(li => !li.classList.contains('sistema')))]);
+      }
+    } else if (e.target === lista) {
+      opciones = [['Organizar iconos', organizar], ['Quitar papel tapiz', () => tapizar(null), !tapizar.puesto]];
+    } else return;
+    cerrarMenus();
+    contextual.replaceChildren(...opciones.map(o => {
+      if (!o) return crea('hr');
+      const b = crea('button');
+      b.setAttribute('role', 'menuitem');
+      b.textContent = o[0];
+      b.disabled = !!o[2];
+      b.onclick = () => { cerrarMenus(); o[1](); };
+      return b;
+    }));
+    contextual.hidden = false;
+    const p = punto(e);
+    contextual.style.left = limita(p.x, 0, W - contextual.offsetWidth) + 'px';
+    contextual.style.top = limita(p.y, 0, H - contextual.offsetHeight - 2) + 'px';
+  });
+
+  function tapizar(it) {
+    tapizar.puesto = !!it;
+    cuerpo.classList.toggle('tapizado', !!it);
+    $('#fondo').style.background = it ? `url("${it.src}") 0 0 / ${it.w > it.h ? 187 : 112}px auto` : '';
+  }
+
+  /* ── Barra ── */
+  $('#lupa').addEventListener('click', () => mover(!cerca));
+  const reloj = $('#reloj');
+  const marcar = () => {
+    const d = new Date();
+    reloj.textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    setTimeout(marcar, 60100 - d % 60000);
+  };
+  marcar();
+
+  /* ── Teclado ── */
+  addEventListener('keydown', e => {
+    if (!encendido) return;
+    if (arranque.saltar) { arranque.saltar(); return; }
+    if (e.key === 'Escape') {
+      if (!menuInicio.hidden || !contextual.hidden) cerrarMenus();
+      else if (activa) cerrar(activa);
+      else if (cerca) mover(false);
+      return;
+    }
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!dir) return;
+    const menu = [menuInicio, contextual].find(m => !m.hidden);
+    if (menu) {
+      const b = $$('button:not(:disabled)', menu), i = b.indexOf(document.activeElement);
+      e.preventDefault();
+      return b[(i + dir[1] + b.length) % b.length]?.focus();
+    }
+    if (activa?.pasar) {
+      if ($('.ampliada', activa.el)) return;
+      e.preventDefault();
+      return activa.pasar(dir[0] || dir[1]);
+    }
+    const actual = document.activeElement.closest?.('#iconos .icono') || $('#iconos .elegido');
+    if (activa || !actual) return;
+    e.preventDefault();
+    const a = actual.parentNode;
+    let mejor = null, menor = Infinity;
+    enEscritorio.forEach(li => {
+      if (li === a || li.hidden) return;
+      const dx = li.offsetLeft - a.offsetLeft, dy = li.offsetTop - a.offsetTop;
+      const avance = dx * dir[0] + dy * dir[1], desvio = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+      if (avance > 10 && avance + desvio * 3 < menor) { menor = avance + desvio * 3; mejor = li; }
+    });
+    if (mejor) { elegir(mejor.firstElementChild); mejor.firstElementChild.focus(); }
+  });
+
+  /* ── Encendido ── */
+  const capaArranque = $('#arranque');
+  const clase = async (c, ms) => { cuerpo.classList.add(c); await espera(calma ? 0 : ms); cuerpo.classList.remove(c); };
+
+  async function arranque() {
+    const bios = $('#bios');
+    let saltado = false;
+    const salto = new Promise(r => { arranque.saltar = () => { saltado = true; r(); }; });
+    const pausa = ms => saltado ? null : Promise.race([espera(ms), salto]);
+    capaArranque.className = '';
+    capaArranque.hidden = false;
+    bios.textContent = '';
+    capaArranque.onclick = () => arranque.saltar?.();
+    for (const [linea, ms] of [
+      ['mediamplifier BIOS\n\n', 180], ['Memoria: 640 KB OK\n', 180],
+      [`Buscando archivos: ${archivos.length} JPG\n\n`, 260], ['Iniciando...', 260],
+    ]) { bios.textContent += linea; await pausa(ms); }
+    capaArranque.classList.add('con-splash');
+    await pausa(1500);
+    arranque.saltar = null;
+    capaArranque.hidden = true;
+  }
+
+  async function apagar() {
+    if (!encendido) return;
+    encendido = false;
+    cerrarMenus();
+    await clase('apagando', 420);
+    cuerpo.classList.add('apagado');
+    ventanas.slice().forEach(cerrar);
+  }
+  async function encender() {
+    encendido = true;
+    cuerpo.classList.remove('apagado');
+    clase('encendiendo', 500);
+    if (!calma) await arranque();
+  }
+  $('#encendido').addEventListener('click', () => { if (encendido) apagar(); else encender(); });
+
+  /* ── Inicio ── */
+  encuadrar(false);
+  medir();
+  organizar();
+  const pedido = parseInt(params.get('project'), 10);
+  const directo = archivos.find(a => a.proyecto === pedido);
+  if (directo) {
+    cerca = false;
+    mover(true);
+    encuadrar(false);
+    if (compacto) { turno++; cuerpo.classList.remove('cambio-modo'); medir(); organizar(); }
+    abrirFoto(directo);
+    abrir.hecho = true;
+  } else if (!calma && !sessionStorage.getItem('arranco')) {
+    const foto = $('#foto');
+    const listo = () => { clase('encendiendo', 500); arranque(); };
+    if (foto.complete) listo(); else { capaArranque.hidden = false; foto.addEventListener('load', listo, { once: true }); }
+  }
+  sessionStorage.setItem('arranco', '1');
+  rutear.listo = true;
+})();
