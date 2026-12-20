@@ -310,6 +310,7 @@
   const archivos = [];
   const carpetas = {
     golf: { nombre: 'Golf', hijos: [] },
+    fanzine_arg: { nombre: 'fanzine_arg', hijos: [] },
     fotografia: { nombre: 'Fotografía', hijos: [] },
     papelera: { nombre: 'Papelera', hijos: [] },
   };
@@ -658,7 +659,7 @@
     if (ya) { activar(ya); return; }
     const papelera = clave === 'papelera';
     const icono = () => papelera ? iconoPapelera() : 'images/iconos/carpeta.png';
-    const v = crearVentana({ clave, titulo: carpetas[clave].nombre, icono: icono(), w: 270, h: 190 });
+    const v = crearVentana({ clave, titulo: carpetas[clave].nombre, icono: icono(), w: 270, h: carpetas[clave].hijos.length > 3 ? 226 : 190 }); // con más de 3 archivos, dos filas
     const vista = crea('div', 'carpeta-vista');
     const pie = crea('div', 'pie', '<span class="dato"></span>' + (papelera ? '<button>Restaurar todo</button>' : ''));
     v.agregar(vista, pie);
