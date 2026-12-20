@@ -70,7 +70,7 @@
     }`;
 
   /* ── Humo ──
-     Dos hebras de humo: cintas que miran a la cámara, finas abajo y más anchas y revueltas arriba,
+     Dos hebras muy finas de humo: cintas que miran a la cámara, rectas abajo y ondulantes arriba,
      con la misma trama del resto. El video de pc-90s/video usa estos mismos dos programas. */
   const HUMO_V = `#version 300 es
     precision highp float;
@@ -78,10 +78,10 @@
     out vec2 q;
     void main() {
       float s = float(gl_VertexID >> 1) / 32., lado = float(gl_VertexID & 1) * 2. - 1., n = hebra;
-      float z = s * (6.6 - n * 1.3), f = z * 1.25 - seg * 2.1 + n * 2.3, abre = smoothstep(.04, .9, s);
-      vec2 c = vec2(sin(f) * .34 + sin(f * .47 + 1.7 + n) * .62, cos(f * .8 + n) * .45) * abre;
+      float z = s * (5.8 - n * 1.4), f = z * 1.55 - seg * 1.3 + n * 2.3, abre = smoothstep(.06, .85, s);
+      vec2 c = vec2(sin(f) * .30 + sin(f * .47 + 1.7 + n) * .44, cos(f * .8 + n) * .35) * abre;
       c.x += s * .45 - n * .28 * abre; // hacia el PC: por el otro lado se saldría del lienzo
-      float ancho = mix(.06, .62, pow(s, .75)) * (.78 + .22 * sin(f * 1.6 + 1.));
+      float ancho = mix(.035, .40, s) * (.78 + .22 * sin(f * 1.6 + 1.));
       vec3 p = brasa + vec3(c + der * lado * ancho, z), d = p - ojo;
       float w = dot(d.xy, ade);
       vec2 e = floor((C + F * vec2(dot(d.xy, der), -d.z) / w) / ${N} + .5) - malla.xy;
@@ -100,9 +100,9 @@
     void main() {
       ivec2 c = ivec2(int(gl_FragCoord.x), int(malla.w) - 1 - int(gl_FragCoord.y)) + ivec2(malla.xy);
       float b = (BAYER[(c.y & 3) * 4 + (c.x & 3)] + .5) / 16., s = q.y;
-      float hilo = 1. - q.x * q.x, r = ruido(vec2(q.x * 1.3 + hebra * 9. + 20., s * 9. - seg * 2.4 + 4000.));
+      float hilo = 1. - q.x * q.x, r = ruido(vec2(q.x * 1.3 + hebra * 9. + 20., s * 8. - seg * 1.5 + 4000.));
       float d = hilo * mix(1., .25 + r * 1.25, smoothstep(.05, .5, s)) * smoothstep(0., .02, s) * (1. - smoothstep(.35, 1., s));
-      float a = floor(clamp(d * 1.15, 0., 1.) * 4. + b) / 4. * .74;
+      float a = floor(clamp(d * (1. - hebra * .4), 0., 1.) * 5. + b) / 5. * .46; // apenas un velo; la segunda hebra, más tenue
       if (a <= 0.) discard;
       float luz = floor(clamp(d * 1.3 + .1, 0., 1.) * 3. + b) / 3.; // el borde más gris, para que se vea también sobre las nubes
       sale = vec4(mix(vec3(.60, .63, .72), vec3(.98, .98, 1.), luz) * a, a);
