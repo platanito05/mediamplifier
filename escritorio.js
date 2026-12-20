@@ -29,6 +29,20 @@
   let cerca = false, compacto = false, W = ANCHO_VIRTUAL, H = 434, escala = 1;
   let encendido = true, ultimoPuntero = 'mouse', turno = 0;
 
+  /* ── Cielo ──
+     Parte cuando la página ya cargó, para no demorar al PC. En teléfono, de cerca, la pantalla lo tapa
+     entero y se pausa. Con «reducir movimiento» queda quieto en su primer cuadro. */
+  const cielo = $('#cielo');
+  let cargada = false;
+  function volar() {
+    if (calma || !cargada || document.hidden) return;
+    if (compacto && cerca) cielo.pause();
+    else if (cielo.paused) cielo.play().catch(() => {});
+  }
+  addEventListener('pageshow', () => { cargada = true; volar(); });
+  document.addEventListener('visibilitychange', volar);
+  addEventListener('click', volar, true); // si el teléfono ahorra batería, el video espera al primer toque
+
   /* ── Vidrio convexo ──
      La imagen se comba como en un tubo: cada punto (u, v) de la pantalla, de -1 a 1, muestra el punto
      doblar(u, v) del escritorio plano. Si cambias estos números, cambia también el borde en style.css. */
@@ -210,6 +224,7 @@
     lupa.setAttribute('aria-label', lupa.title);
     $('img', lupa).src = `images/iconos/${cerca ? 'alejar' : 'acercar'}.png`;
     encuadrar(true);
+    if (!cerca) volar();
     if (!compacto) { medir(); return; }
     // En teléfono la pantalla cambia de resolución: negro un instante, como un monitor real.
     cuerpo.classList.add('cambio-modo');
@@ -218,6 +233,7 @@
     medir();
     organizar();
     cuerpo.classList.remove('cambio-modo');
+    volar();
   }
 
   addEventListener('resize', () => {
@@ -225,6 +241,7 @@
     encuadrar(false);
     medir();
     if (compacto || antes !== compacto) organizar();
+    volar();
   });
 
   // Estado al empezar el clic: así "Alejar" o "Apagar" no se deshacen cuando el mismo clic llega a la escena.

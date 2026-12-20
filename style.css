@@ -9,6 +9,7 @@
   --marino: #000080;
   --turquesa: #008080;
   --barra: 26px;
+  --halo: 0 0 3px rgb(255 255 255 / .55), 0 0 9px rgb(255 255 255 / .55); /* para leer sobre el azul más oscuro del cielo */
   --relieve: inset -1px -1px var(--negro), inset 1px 1px #fff, inset -2px -2px var(--gris-oscuro), inset 2px 2px var(--gris-claro);
   --hundido: inset -1px -1px #fff, inset 1px 1px var(--negro), inset -2px -2px var(--gris-claro), inset 2px 2px var(--gris-oscuro);
   --campo: inset -1px -1px #fff, inset 1px 1px var(--gris-oscuro), inset -2px -2px var(--gris-claro), inset 2px 2px var(--negro);
@@ -18,10 +19,14 @@
 html, body { height: 100%; overflow: hidden; }
 body {
   position: fixed; inset: 0;
-  background: #fff; color: #000;
+  background: #4b9dff; color: #000;
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
+
+/* ── Cielo ── */
+#cielo { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+#cielo::-webkit-media-controls { display: none !important; } /* el botón de play de iOS en ahorro de batería */
 
 /* ── Cabecera ── */
 #cabecera {
@@ -29,6 +34,7 @@ body {
   display: flex; justify-content: space-between; align-items: baseline;
   padding: max(22px, env(safe-area-inset-top)) 32px 0;
   font-size: 13px;
+  text-shadow: var(--halo);
   pointer-events: none;
   transition: opacity .4s;
 }
@@ -53,7 +59,7 @@ body {
 
 #pista {
   position: absolute; left: 0; right: 0; bottom: 12%;
-  text-align: center; font-size: 13px; color: #777;
+  text-align: center; font-size: 13px; text-shadow: var(--halo);
   pointer-events: none; display: none;
 }
 .compacto:not(.cerca) #pista { display: block; }

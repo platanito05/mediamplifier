@@ -5,13 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>mediamplifier</title>
   <meta name="description" content="Trabajos de Martín Abelli, mediamplifier.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#5ba3ff">
   <link rel="icon" type="image/png" href="images/favicon.png?v=9">
+  <link rel="preload" as="image" href="images/cielo.webp">
   <link rel="preload" as="image" href="images/pc-ps1.webp" media="(min-width: 681px)">
   <link rel="preload" as="image" href="images/pc-ps1-movil.webp" media="(max-width: 680px)">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body class="tapizado gatito">
+
+  <!-- El cielo detrás del PC. escritorio.js lo echa a andar cuando la página ya cargó; antes se ve su primer cuadro. -->
+  <video id="cielo" src="images/cielo.mp4" poster="images/cielo.webp" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
 
   <header id="cabecera">
     <h1>Martín Abelli</h1>
@@ -117,6 +121,6 @@
 
   <script src="ps1-datos.js?v=2"></script>
   <script src="ps1.js?v=2"></script>
-  <script src="escritorio.js?v=15"></script>
+  <script src="escritorio.js?v=16"></script>
 </body>
 </html>
