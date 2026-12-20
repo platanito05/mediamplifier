@@ -55,21 +55,35 @@ body {
 }
 .compacto:not(.cerca) #pista { display: block; }
 
-/* ── Tubo ── */
+/* ── Tubo ──
+   De atrás hacia delante: la imagen curvada (#tubo), la sombra del marco sobre el vidrio (#sombra),
+   lo que el vidrio refleja (#reflejo) y #cristal, que recibe el mouse y lo corrige por la curva. */
+#resplandor {
+  /* claridad de la pantalla sobre el plástico del marco */
+  position: absolute; left: 560px; top: 100px; width: 880px; height: 760px; pointer-events: none;
+  opacity: .42; transition: opacity .25s;
+}
+.apagado #resplandor, .apagando #resplandor { opacity: 0; }
 #vidrio {
-  position: absolute; left: 680px; top: 211px; width: 646px; height: 501px;
-  border-radius: 15px / 12px;
+  position: absolute; left: 662px; top: 204px; width: 671px; height: 530px;
+  border-radius: 10px;
   overflow: hidden;
   cursor: default;
 }
-/* borde abombado de la imagen y esquinas más oscuras, como en un tubo curvo */
-#vidrio::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 646 501' preserveAspectRatio='none'%3E%3Cdefs%3E%3CradialGradient id='v' r='.74'%3E%3Cstop offset='.56' stop-color='%23001212' stop-opacity='0'/%3E%3Cstop offset='.82' stop-color='%23001212' stop-opacity='.16'/%3E%3Cstop offset='1' stop-color='%23001212' stop-opacity='.5'/%3E%3C/radialGradient%3E%3Cfilter id='b' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeGaussianBlur stdDeviation='1.5'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='646' height='501' fill='url(%23v)'/%3E%3Cpath filter='url(%23b)' fill='%23000c0c' fill-rule='evenodd' d='M-30-30H676V531H-30ZM24 8Q323 0 622 8Q637 8.500 638 23Q643 250 638 478Q637 492.500 622 493Q323 501 24 493Q9 492.500 8 478Q3 250 8 23Q9 8.500 24 8Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
-}
-.apagado #vidrio::after, .compacto.cerca #vidrio::after { display: none; }
 .compacto.cerca #vidrio { border-radius: 0; }
-#tubo { position: absolute; inset: 0; background: #000; overflow: hidden; isolation: isolate; }
+#tubo { position: absolute; inset: 0; background: #030808; overflow: hidden; isolation: isolate; }
+/* escritorio.js le da el tamaño real en pantalla y el filtro que la comba */
+#lente { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* borde de la imagen: tapa los escalones de la curva y redondea las esquinas */
+#tubo::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 671 530' preserveAspectRatio='none'%3E%3Cfilter id='b' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeGaussianBlur stdDeviation='1.1'/%3E%3C/filter%3E%3Cpath filter='url(%23b)' fill='%23030808' fill-rule='evenodd' d='M-30-30H701V560H-30ZM38.3 21.0L112.6 13.8L186.9 8.4L261.2 5.1L335.5 4.0L409.8 5.1L484.1 8.4L558.4 13.8L632.7 21.0Q645.7 22.4 647.7 35.4L655.4 92.8L661.2 150.2L664.8 207.6L666.0 265.0L664.8 322.4L661.2 379.8L655.4 437.2L647.7 494.6Q645.7 507.6 632.7 509.0L558.4 516.2L484.1 521.6L409.8 524.9L335.5 526.0L261.2 524.9L186.9 521.6L112.6 516.2L38.3 509.0Q25.3 507.6 23.3 494.6L15.6 437.2L9.8 379.8L6.2 322.4L5.0 265.0L6.2 207.6L9.8 150.2L15.6 92.8L23.3 35.4Q25.3 22.4 38.3 21.0Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+.compacto.cerca #tubo::after { display: none; }
+#sombra { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.apagado #sombra, .compacto.cerca #sombra { display: none; }
+#cristal { position: absolute; inset: 0; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.compacto #cristal { display: none; }
 
 /* ── Efecto CRT ──
    #fosforo sube el brillo lo que #lineas oscurece, así los trabajos no se ven apagados. */
@@ -114,12 +128,15 @@ body {
 }
 
 #reflejo {
-  position: absolute; left: 655px; top: 196px; width: 687px; height: 544px;
-  pointer-events: none; opacity: .3; transition: opacity .9s;
+  /* más grande que el vidrio, para poder deslizarse sin que se le vea el borde */
+  position: absolute; left: -22px; top: -21px; width: 716px; height: 570px;
+  pointer-events: none; opacity: .5;
+  transform: translate(var(--rx, 0px), var(--ry, 0px));
+  transition: opacity .9s, transform .5s cubic-bezier(.2, .7, .3, 1);
 }
-.cerca #reflejo { opacity: .1; }
+.cerca #reflejo { opacity: .22; }
+.apagado #reflejo { opacity: .95; }
 .compacto.cerca #reflejo { opacity: 0; }
-.apagado #reflejo { opacity: 0; }
 
 #led {
   /* render del mismo trozo con la luz apagada */
@@ -147,7 +164,7 @@ body {
 }
 #os a, #os button { cursor: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 #os button { font: inherit; color: inherit; border: 0; background: var(--gris); box-shadow: var(--relieve); }
-#os button:active:not(:disabled) { box-shadow: var(--hundido); }
+#os button:active:not(:disabled), #os button.pulsado { box-shadow: var(--hundido); }
 #os button:disabled { color: var(--gris-oscuro); text-shadow: 1px 1px #fff; }
 #os button:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
 #os img { -webkit-user-drag: none; }
@@ -228,7 +245,7 @@ body {
 /* Barra de tareas */
 #barra {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--barra); z-index: 20;
-  display: flex; gap: 3px; padding: 4px 8px 4px; /* los lados quedan libres para la curva del tubo */
+  display: flex; gap: 3px; padding: 4px 5px 3px; /* los lados quedan libres para la curva del tubo */
   background: var(--gris); box-shadow: inset 0 1px var(--gris-claro), inset 0 2px #fff;
 }
 #inicio { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; font-weight: 700; }
@@ -245,14 +262,14 @@ body {
 
 /* Menús */
 .menu { position: absolute; z-index: 30; background: var(--gris); box-shadow: var(--relieve); padding: 3px; }
-#inicio-menu { left: 8px; bottom: calc(var(--barra) - 3px); display: flex; }
+#inicio-menu { left: 5px; bottom: calc(var(--barra) - 3px); display: flex; }
 .lomo {
   width: 21px; background: var(--gris-oscuro); color: #fff; writing-mode: vertical-rl; transform: rotate(180deg);
   padding: 6px 0; font: 15px/21px Arial, Helvetica, sans-serif; letter-spacing: -.02em;
 }
 .menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 22px 5px 8px; text-align: left; box-shadow: none !important; white-space: nowrap; }
 .menu button img { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }
-.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--marino) !important; color: #fff !important; outline: 0 !important; }
+.menu button:hover:not(:disabled), .menu button.sobre:not(:disabled), .menu button:focus-visible { background: var(--marino) !important; color: #fff !important; outline: 0 !important; }
 .menu hr { border: 0; border-top: 1px solid var(--gris-oscuro); border-bottom: 1px solid #fff; margin: 3px 2px; }
 #contextual button { padding: 3px 20px; }
 

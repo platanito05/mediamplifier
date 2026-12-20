@@ -7,9 +7,9 @@
   <meta name="description" content="Trabajos de Martín Abelli, mediamplifier.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" type="image/png" href="images/favicon.png?v=9">
-  <link rel="preload" as="image" href="images/pc-3d.webp?v=2" media="(min-width: 681px)">
-  <link rel="preload" as="image" href="images/pc-3d-movil.webp?v=2" media="(max-width: 680px)">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="preload" as="image" href="images/pc-3d.webp?v=3" media="(min-width: 681px)">
+  <link rel="preload" as="image" href="images/pc-3d-movil.webp?v=3" media="(max-width: 680px)">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -23,13 +23,14 @@
     <div id="pc">
       <!-- Render de Blender: 4000 px para que el acercamiento se vea nítido, 2000 px en teléfonos. -->
       <picture>
-        <source media="(max-width: 680px)" srcset="images/pc-3d-movil.webp?v=2">
-        <img id="foto" src="images/pc-3d.webp?v=2" width="2000" height="1414" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
+        <source media="(max-width: 680px)" srcset="images/pc-3d-movil.webp?v=3">
+        <img id="foto" src="images/pc-3d.webp?v=3" width="2000" height="1414" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
       </picture>
 
+      <img id="resplandor" src="images/resplandor.webp" alt="" draggable="false">
       <div id="vidrio">
         <div id="tubo">
-          <div id="os">
+          <div id="lente"><div id="os">
             <div id="fondo"></div>
 
             <!-- Cada trabajo es un archivo. Para sumar uno: copia una línea y cambia archivo, medidas y nombre. -->
@@ -98,20 +99,22 @@
               <pre id="bios"></pre>
               <div id="splash"><img src="images/ampi-mini.webp" alt=""><p><b>media</b>mplifier</p><i></i></div>
             </div>
-          </div>
+          </div></div>
           <!-- Efecto CRT: brillo del fósforo con su barrido, y encima las líneas de la imagen. -->
           <span id="fosforo"></span>
           <span id="lineas"></span>
         </div>
+        <img id="sombra" src="images/vidrio-sombra.webp" alt="" draggable="false">
+        <img id="reflejo" src="images/vidrio-reflejo.webp" alt="" draggable="false">
+        <div id="cristal"></div>
       </div>
 
-      <img id="reflejo" src="images/reflejo-3d.webp" alt="" draggable="false">
       <span id="led"></span>
       <button id="encendido" aria-label="Encender o apagar el monitor"></button>
     </div>
     <p id="pista">Toca la pantalla</p>
   </main>
 
-  <script src="escritorio.js?v=13"></script>
+  <script src="escritorio.js?v=14"></script>
 </body>
 </html>

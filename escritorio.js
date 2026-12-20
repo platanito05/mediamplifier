@@ -15,11 +15,12 @@
 
   const CUERPO = { x: 305, y: 117, w: 1391, h: 1180 };
   const GABINETE = { x: 484, w: 1028 };
-  const VIDRIO = { x: 680, y: 211, w: 646, h: 501 };
+  const VIDRIO = { x: 662, y: 204, w: 671, h: 530 };
   const ANCHO_VIRTUAL = 560;
   const IG = 'https://instagram.com/mediamplifier';
 
   const cuerpo = document.body;
+  const vidrio = $('#vidrio'), lente = $('#lente'), cristal = $('#cristal');
   const pc = $('#pc'), os = $('#os'), lista = $('#iconos'), zona = $('#ventanas');
   const tareas = $('#tareas'), menuInicio = $('#inicio-menu'), contextual = $('#contextual'), aviso = $('#aviso');
   const calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,6 +28,118 @@
 
   let cerca = false, compacto = false, W = ANCHO_VIRTUAL, H = 434, escala = 1;
   let encendido = true, ultimoPuntero = 'mouse', turno = 0;
+
+  /* ── Vidrio convexo ──
+     La imagen se comba como en un tubo: cada punto (u, v) de la pantalla, de -1 a 1, muestra el punto
+     doblar(u, v) del escritorio plano. Si cambias estos números, cambia también el borde en style.css. */
+  const CURVA = { x: .075, y: .085, borde: .985 };
+  const AX = CURVA.borde * (1 - CURVA.x / 2), AY = CURVA.borde * (1 - CURVA.y / 2);
+  const doblar = (u, v) => [
+    u * (1 + CURVA.x * (Math.min(v * v, 1) - .5)),
+    v * (1 + CURVA.y * (Math.min(u * u, 1) - .5)),
+  ];
+
+  // Filtro SVG que mueve cada píxel según un mapa: rojo = horizontal, verde = vertical, gris medio = quieto.
+  let mapa, nFiltro = 0;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.cssText = 'position:absolute;width:0;height:0';
+  cuerpo.append(svg);
+  function combar(w, h) {
+    const alcance = Math.max(w * CURVA.x, h * CURVA.y) / 2; // desplazamiento total, en píxeles
+    if (!mapa) {
+      const n = 128, c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = c.height = n;
+      const d = g.createImageData(n, n);
+      for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
+        const u = (i + .5) / n * 2 - 1, v = (j + .5) / n * 2 - 1, [a, b] = doblar(u, v);
+        d.data[k] = 127.5 + 255 * (a - u) * w / 2 / alcance;
+        d.data[k + 1] = 127.5 + 255 * (b - v) * h / 2 / alcance;
+        d.data[k + 3] = 255;
+      }
+      g.putImageData(d, 0, 0);
+      mapa = c.toDataURL();
+    }
+    // El filtro toma el píxel más cercano, sin suavizar. En pantallas que no son retina eso rompe las letras:
+    // ahí se promedian cuatro muestras corridas un cuarto de píxel.
+    const dpr = devicePixelRatio || 1, q = .25 / dpr / alcance;
+    const pasos = dpr < 1.5 ? [[-q, -q], [q, -q], [-q, q], [q, q]] : [[0, 0]];
+    const mezcla = (a, b, r) => `<feComposite in="${a}" in2="${b}" operator="arithmetic" k1="0" k2=".5" k3=".5" k4="0" result="${r}"/>`;
+    const id = 'curva' + ++nFiltro; // id nuevo en cada cambio: Safari no repinta si solo cambian los atributos
+    svg.innerHTML = `<filter id="${id}" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feImage href="${mapa}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/>
+      ${pasos.map(([x, y], i) => `<feComponentTransfer in="m" result="m${i}"><feFuncR type="linear" intercept="${x}"/><feFuncG type="linear" intercept="${y}"/></feComponentTransfer>
+      <feDisplacementMap in="SourceGraphic" in2="m${i}" scale="${alcance}" xChannelSelector="R" yChannelSelector="G" result="d${i}"/>`).join('')}
+      ${pasos.length > 1 ? mezcla('d0', 'd1', 'a') + mezcla('d2', 'd3', 'b') + mezcla('a', 'b', 'c') : ''}</filter>`;
+    lente.style.filter = `url(#${id})`;
+  }
+
+  /* El navegador cree que los íconos siguen en su lugar plano. #cristal recibe el mouse, calcula qué hay
+     de verdad bajo el cursor y le pasa a ese elemento una copia del evento con la posición corregida. */
+  let origen = null, arrastrando = false, bajo = null, sobre = null, pulsado = null;
+  function detras(e) {
+    const r = vidrio.getBoundingClientRect();
+    const [a, b] = doblar((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1);
+    const x = r.left + (a + 1) / 2 * r.width, y = r.top + (b + 1) / 2 * r.height;
+    return { x, y, el: document.elementsFromPoint(x, y).find(n => n !== cristal && vidrio.contains(n)) || vidrio };
+  }
+  function traducir(e) {
+    if (!e.isTrusted || compacto || (e.target !== cristal && !arrastrando)) return;
+    const p = detras(e);
+    let el = p.el;
+    e.stopImmediatePropagation();
+    if (e.type === 'mousedown') { // el foco también va al elemento de atrás
+      e.preventDefault();
+      const f = el.closest('a[href], button:not(:disabled), [tabindex]');
+      if (f) f.focus({ preventScroll: true }); else document.activeElement?.blur();
+      return;
+    }
+    if (e.type === 'pointerdown') {
+      origen = el;
+      arrastrando = true;
+      pulsado = e.button ? null : el.closest('button:not(:disabled)');
+      pulsado?.classList.add('pulsado');
+    } else if (e.type === 'pointerup' || e.type === 'pointercancel') {
+      arrastrando = false;
+      pulsado?.classList.remove('pulsado');
+    } else if (e.type === 'click' && origen?.isConnected) {
+      // como en el navegador: el clic es del elemento común entre donde se apretó y donde se soltó
+      const suelta = el;
+      el = origen;
+      while (!el.contains(suelta)) el = el.parentNode;
+    }
+    if (el !== bajo) {
+      bajo = el;
+      cristal.style.cursor = getComputedStyle(el).cursor;
+      cristal.title = el.closest('[title]')?.title || '';
+      sobre?.classList.remove('sobre');
+      sobre = el.closest('.menu button');
+      sobre?.classList.add('sobre');
+    }
+    if (el.closest(':disabled')) return;
+    const copia = new e.constructor(e.type, {
+      bubbles: true, cancelable: true, composed: true, view: window, detail: e.detail,
+      clientX: p.x, clientY: p.y, screenX: e.screenX, screenY: e.screenY, button: e.button, buttons: e.buttons,
+      ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey,
+      pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary,
+      width: e.width, height: e.height, pressure: e.pressure,
+    });
+    if (!el.dispatchEvent(copia)) e.preventDefault();
+  }
+  for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'click', 'dblclick', 'contextmenu']) addEventListener(t, traducir, true);
+  cristal.addEventListener('pointerleave', () => { sobre?.classList.remove('sobre'); bajo = sobre = null; });
+  cristal.addEventListener('wheel', e => {
+    for (let n = detras(e).el; n && n !== vidrio; n = n.parentElement) {
+      if ((n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth) && /auto|scroll/.test(getComputedStyle(n).overflow)) return n.scrollBy(e.deltaX, e.deltaY);
+    }
+  }, { passive: true });
+
+  // El reflejo flota delante de la imagen: se corre al mover el mouse, y la imagen no.
+  if (!calma) document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    vidrio.style.setProperty('--rx', ((.5 - e.clientX / innerWidth) * 34).toFixed(1) + 'px');
+    vidrio.style.setProperty('--ry', ((.5 - e.clientY / innerHeight) * 26).toFixed(1) + 'px');
+  });
 
   /* ── Cámara ── */
   const barraAlto = () => $('#barra').offsetHeight;
@@ -58,7 +171,7 @@
      paso de píxeles físicos enteros. Si no, al cambiar el acercamiento aparecen franjas de moiré. */
   function tramar(animar) {
     const lineas = $('#lineas'), dpr = devicePixelRatio || 1;
-    const fila = VIDRIO.w / ANCHO_VIRTUAL * escala; // lo que mide en pantalla una fila del escritorio
+    const fila = VIDRIO.w * AX / ANCHO_VIRTUAL * escala; // lo que mide en pantalla una fila del escritorio
     const paso = Math.max(Math.round(fila * dpr), Math.round(2 * dpr), 3) / dpr;
     lineas.style.width = VIDRIO.w * escala + 'px';
     lineas.style.height = VIDRIO.h * escala + 'px';
@@ -69,15 +182,20 @@
   }
 
   function medir() {
-    const lleno = compacto && cerca;
+    const lleno = compacto && cerca; // en teléfono, de cerca, la pantalla es la del teléfono: plana
+    const ax = lleno ? 1 : AX, ay = lleno ? 1 : AY;
     W = lleno ? innerWidth : ANCHO_VIRTUAL;
-    H = lleno ? innerHeight : Math.round(ANCHO_VIRTUAL * VIDRIO.h / VIDRIO.w);
-    const k = lleno ? 1 / escala : VIDRIO.w / W;
+    H = lleno ? innerHeight : Math.round(ANCHO_VIRTUAL * VIDRIO.h * AY / (VIDRIO.w * AX));
     os.style.width = W + 'px';
     os.style.height = H + 'px';
-    os.style.transform = lleno
-      ? `translate(${(VIDRIO.w - W * k) / 2}px, ${(VIDRIO.h - H * k) / 2}px) scale(${k})`
-      : `scale(${k})`;
+    // La lente mide lo que ocupa en pantalla (deshace la escala de la escena), para que la curva salga nítida.
+    const w = lleno ? W : Math.round(VIDRIO.w * escala), h = lleno ? H : Math.round(VIDRIO.h * escala);
+    const sx = lleno ? 1 / escala : VIDRIO.w / w, sy = lleno ? 1 / escala : VIDRIO.h / h;
+    lente.style.width = w + 'px';
+    lente.style.height = h + 'px';
+    lente.style.transform = `translate(${(VIDRIO.w - w * sx) / 2}px, ${(VIDRIO.h - h * sy) / 2}px) scale(${sx}, ${sy})`;
+    os.style.transform = `translate(${w * (1 - ax) / 2}px, ${h * (1 - ay) / 2}px) scale(${w * ax / W}, ${h * ay / H})`;
+    if (lleno) lente.style.filter = 'none'; else combar(w, h);
     flecha();
   }
 
@@ -92,7 +210,7 @@
     lupa.setAttribute('aria-label', lupa.title);
     $('img', lupa).src = `images/iconos/${cerca ? 'alejar' : 'acercar'}.png`;
     encuadrar(true);
-    if (!compacto) { flecha(); return; }
+    if (!compacto) { medir(); return; }
     // En teléfono la pantalla cambia de resolución: negro un instante, como un monitor real.
     cuerpo.classList.add('cambio-modo');
     await espera(calma ? 0 : 900);
@@ -506,7 +624,7 @@
     lienzo.addEventListener('pointerdown', e => {
       if (e.button) return;
       if (lienzo.classList.contains('ampliada')) {
-        if (e.pointerType !== 'mouse' || e.target !== img) return;
+        if ((e.pointerType !== 'mouse' && compacto) || e.target !== img) return; // en teléfono desliza el navegador
         const x = lienzo.scrollLeft, y = lienzo.scrollTop;
         arrastrar(e, (dx, dy) => { lienzo.scrollLeft = x - dx; lienzo.scrollTop = y - dy; });
       } else if (e.pointerType !== 'mouse') {
