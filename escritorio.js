@@ -51,6 +51,21 @@
     }
     pc.classList.toggle('mueve', !!animar && !calma);
     pc.style.transform = `translate(${vw / 2 - cx * escala}px, ${vh / 2 - cy * escala}px) scale(${escala})`;
+    tramar(!!animar && !calma);
+  }
+
+  /* Líneas del CRT: se dibujan a tamaño real de pantalla (deshaciendo la escala de la escena) y con un
+     paso de píxeles físicos enteros. Si no, al cambiar el acercamiento aparecen franjas de moiré. */
+  function tramar(animar) {
+    const lineas = $('#lineas'), dpr = devicePixelRatio || 1;
+    const fila = VIDRIO.w / ANCHO_VIRTUAL * escala; // lo que mide en pantalla una fila del escritorio
+    const paso = Math.max(Math.round(fila * dpr), Math.round(2 * dpr), 3) / dpr;
+    lineas.style.width = VIDRIO.w * escala + 'px';
+    lineas.style.height = VIDRIO.h * escala + 'px';
+    lineas.style.transform = `scale(${1 / escala})`;
+    lineas.style.setProperty('--paso', paso + 'px');
+    // mientras la cámara viaja la escala no es la final: las líneas entran al llegar
+    if (animar) for (const e of [lineas, $('#fosforo')]) e.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], 1050);
   }
 
   function medir() {

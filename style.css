@@ -62,13 +62,42 @@ body {
   overflow: hidden;
   cursor: default;
 }
+/* borde abombado de la imagen y esquinas más oscuras, como en un tubo curvo */
 #vidrio::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-  box-shadow: inset 0 0 5px 2px rgba(0, 12, 12, .9), inset 0 0 46px rgba(0, 20, 20, .34);
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 646 501' preserveAspectRatio='none'%3E%3Cdefs%3E%3CradialGradient id='v' r='.74'%3E%3Cstop offset='.56' stop-color='%23001212' stop-opacity='0'/%3E%3Cstop offset='.82' stop-color='%23001212' stop-opacity='.16'/%3E%3Cstop offset='1' stop-color='%23001212' stop-opacity='.5'/%3E%3C/radialGradient%3E%3Cfilter id='b' x='-5%25' y='-5%25' width='110%25' height='110%25'%3E%3CfeGaussianBlur stdDeviation='1.5'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='646' height='501' fill='url(%23v)'/%3E%3Cpath filter='url(%23b)' fill='%23000c0c' fill-rule='evenodd' d='M-30-30H676V531H-30ZM24 8Q323 0 622 8Q637 8.500 638 23Q643 250 638 478Q637 492.500 622 493Q323 501 24 493Q9 492.500 8 478Q3 250 8 23Q9 8.500 24 8Z'/%3E%3C/svg%3E") 0 0 / 100% 100%;
 }
-.apagado #vidrio::after { box-shadow: none; }
-.compacto.cerca #vidrio, .compacto.cerca #vidrio::after { border-radius: 0; box-shadow: none; }
-#tubo { position: absolute; inset: 0; background: #000; overflow: hidden; }
+.apagado #vidrio::after, .compacto.cerca #vidrio::after { display: none; }
+.compacto.cerca #vidrio { border-radius: 0; }
+#tubo { position: absolute; inset: 0; background: #000; overflow: hidden; isolation: isolate; }
+
+/* ── Efecto CRT ──
+   #fosforo sube el brillo lo que #lineas oscurece, así los trabajos no se ven apagados. */
+#fosforo, #lineas { position: absolute; left: 0; top: 0; pointer-events: none; }
+#fosforo {
+  right: 0; bottom: 0; overflow: hidden;
+  background: radial-gradient(75% 75% at 50% 46%, #3a3a3a, #262626);
+  mix-blend-mode: color-dodge;
+  animation: titilar 5.3s linear infinite;
+}
+/* la franja de luz que baja despacio por la pantalla */
+#fosforo::after {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 34%;
+  background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, .13) 78%, rgba(255, 255, 255, 0));
+  transform: translateY(-100%);
+  animation: barrido 8s linear infinite;
+}
+@keyframes barrido { to { transform: translateY(300%); } }
+@keyframes titilar { 0%, 41%, 47%, 78%, 84%, 100% { opacity: 1; } 44% { opacity: .86; } 81% { opacity: .92; } }
+/* escritorio.js le da el tamaño real en pantalla y --paso, para que cada línea caiga en píxeles enteros */
+#lineas {
+  transform-origin: 0 0;
+  mix-blend-mode: multiply;
+  background:
+    repeating-linear-gradient(#fff 0, #adb4b4 calc(var(--paso, 2px) / 2), #fff var(--paso, 2px)),
+    repeating-linear-gradient(90deg, #fff0f0 0 1px, #f0fff0 1px 2px, #f0f0ff 2px 3px);
+  background-blend-mode: multiply;
+}
 .apagado #tubo { visibility: hidden; }
 .apagando #tubo { animation: apagar .42s cubic-bezier(.3, 0, .6, 1) forwards; }
 .encendiendo #tubo { animation: encender .5s cubic-bezier(.2, .7, .2, 1); }
@@ -136,7 +165,11 @@ body {
 .figura { position: relative; display: block; }
 .figura img { display: block; max-width: 48px; max-height: 44px; image-rendering: pixelated; }
 .foto .figura img { outline: 1px solid rgba(0, 0, 0, .55); }
-.nombre { margin-top: 3px; padding: 0 2px; max-width: 74px; overflow-wrap: break-word; }
+.nombre {
+  margin-top: 3px; padding: 0 2px; max-width: 74px; overflow-wrap: break-word;
+  /* los tres colores del tubo nunca calzan perfecto */
+  text-shadow: .5px 0 rgba(255, 40, 70, .5), -.5px 0 rgba(0, 225, 255, .5), 0 0 4px rgba(255, 255, 255, .3);
+}
 /* con papel tapiz, el nombre lleva detrás el color del escritorio, como en los 90 */
 .tapizado #iconos .icono:not(.elegido) .nombre { background: var(--turquesa); }
 .elegido .nombre { background: var(--marino); color: #fff; }
@@ -195,7 +228,7 @@ body {
 /* Barra de tareas */
 #barra {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--barra); z-index: 20;
-  display: flex; gap: 3px; padding: 4px 2px 2px;
+  display: flex; gap: 3px; padding: 4px 8px 4px; /* los lados quedan libres para la curva del tubo */
   background: var(--gris); box-shadow: inset 0 1px var(--gris-claro), inset 0 2px #fff;
 }
 #inicio { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; font-weight: 700; }
@@ -212,7 +245,7 @@ body {
 
 /* Menús */
 .menu { position: absolute; z-index: 30; background: var(--gris); box-shadow: var(--relieve); padding: 3px; }
-#inicio-menu { left: 2px; bottom: calc(var(--barra) - 3px); display: flex; }
+#inicio-menu { left: 8px; bottom: calc(var(--barra) - 3px); display: flex; }
 .lomo {
   width: 21px; background: var(--gris-oscuro); color: #fff; writing-mode: vertical-rl; transform: rotate(180deg);
   padding: 6px 0; font: 15px/21px Arial, Helvetica, sans-serif; letter-spacing: -.02em;
@@ -259,7 +292,7 @@ body {
 .compacto.cerca .pie { height: 45px; }
 .compacto.cerca .pie button { height: 42px; min-width: 48px; }
 .compacto.cerca .pie .dato { height: 42px; padding-top: 14px; }
-.compacto.cerca #barra { padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
+.compacto.cerca #barra { padding-left: 2px; padding-right: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
 .compacto.cerca #inicio { padding: 0 10px 0 7px; }
 .compacto.cerca #inicio img { width: 20px; height: 20px; }
 .compacto.cerca #bandeja button { width: 40px; height: 34px; }
@@ -270,4 +303,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   #pc.mueve { transition: none; }
   .apagando #tubo, .encendiendo #tubo { animation-duration: .01s; }
+  #fosforo, #fosforo::after { animation: none; }
 }
