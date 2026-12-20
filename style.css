@@ -46,7 +46,10 @@ body {
 }
 .cerca #pc, .cerca #mesa { cursor: zoom-out; }
 #pc.mueve { transition: transform .95s cubic-bezier(.62, .02, .16, 1); }
-#foto { position: absolute; left: 0; top: 0; width: 2000px; height: 1414px; display: block; user-select: none; -webkit-user-drag: none; }
+#foto, #ps1 { position: absolute; left: 0; top: 0; width: 2000px; height: 1418.75px; display: block; user-select: none; -webkit-user-drag: none; }
+/* con el PC en vivo, la imagen fija y sus capas sobran */
+.ps1 #foto { opacity: 0; }
+.ps1 #resplandor, .ps1 #led { display: none; }
 
 #pista {
   position: absolute; left: 0; right: 0; bottom: 12%;
@@ -60,8 +63,8 @@ body {
    lo que el vidrio refleja (#reflejo) y #cristal, que recibe el mouse y lo corrige por la curva. */
 #resplandor {
   /* claridad de la pantalla sobre el plástico del marco */
-  position: absolute; left: 560px; top: 100px; width: 880px; height: 760px; pointer-events: none;
-  opacity: .42; transition: opacity .25s;
+  position: absolute; left: 550px; top: 87.5px; width: 900px; height: 762.5px; pointer-events: none;
+  opacity: .36; transition: opacity .25s;
 }
 .apagado #resplandor, .apagando #resplandor { opacity: 0; }
 #vidrio {
@@ -140,8 +143,8 @@ body {
 
 #led {
   /* render del mismo trozo con la luz apagada */
-  position: absolute; left: 1225px; top: 745px; width: 120px; height: 60px; pointer-events: none;
-  background: url(images/led-apagado.webp) 0 0 / 100% 100%;
+  position: absolute; left: 1200px; top: 737.5px; width: 150px; height: 75px; pointer-events: none;
+  background: url(images/led-ps1.webp) 0 0 / 100% 100%;
   opacity: 0;
 }
 .apagado #led { opacity: 1; }

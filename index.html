@@ -7,9 +7,9 @@
   <meta name="description" content="Trabajos de Martín Abelli, mediamplifier.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" type="image/png" href="images/favicon.png?v=9">
-  <link rel="preload" as="image" href="images/pc-3d.webp?v=3" media="(min-width: 681px)">
-  <link rel="preload" as="image" href="images/pc-3d-movil.webp?v=3" media="(max-width: 680px)">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="preload" as="image" href="images/pc-ps1.webp" media="(min-width: 681px)">
+  <link rel="preload" as="image" href="images/pc-ps1-movil.webp" media="(max-width: 680px)">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body class="tapizado gatito">
 
@@ -21,13 +21,13 @@
   <main id="mesa">
     <!-- La escena mide 2000 × 1414, igual que el render. escritorio.js la escala y la mueve como una cámara. -->
     <div id="pc">
-      <!-- Render de Blender: 4000 px para que el acercamiento se vea nítido, 2000 px en teléfonos. -->
+      <!-- Modelo de Blender dibujado como en PlayStation 1. ps1.js lo dibuja en vivo; esta imagen queda de respaldo. -->
       <picture>
-        <source media="(max-width: 680px)" srcset="images/pc-3d-movil.webp?v=3">
-        <img id="foto" src="images/pc-3d.webp?v=3" width="2000" height="1414" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
+        <source media="(max-width: 680px)" srcset="images/pc-ps1-movil.webp">
+        <img id="foto" src="images/pc-ps1.webp" width="2000" height="1419" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
       </picture>
 
-      <img id="resplandor" src="images/resplandor.webp" alt="" draggable="false">
+      <img id="resplandor" src="images/resplandor-ps1.webp" alt="" draggable="false">
       <div id="vidrio">
         <div id="tubo">
           <div id="lente"><div id="os">
@@ -115,6 +115,8 @@
     <p id="pista">Toca la pantalla</p>
   </main>
 
+  <script src="ps1-datos.js?v=1"></script>
+  <script src="ps1.js?v=1"></script>
   <script src="escritorio.js?v=15"></script>
 </body>
 </html>
