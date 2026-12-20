@@ -169,6 +169,10 @@ body {
 #os button:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
 #os img { -webkit-user-drag: none; }
 #fondo { position: absolute; inset: 0 0 var(--barra); background-position: 0 0; }
+/* Papel tapiz de fábrica. Va pegado a la izquierda para que los ojos queden entre los íconos. */
+.gatito #fondo { background: url(images/gatito.webp) 0 0 / auto 104.6%; }
+.compacto.cerca.gatito #fondo { background-position: 49% 0; background-size: cover; }
+.gatito #resplandor { filter: hue-rotate(155deg); } /* la pantalla ilumina el marco de rosado, no de turquesa */
 
 /* Iconos */
 #iconos { position: absolute; inset: 0 0 var(--barra); list-style: none; overflow: hidden; }
@@ -189,6 +193,7 @@ body {
 }
 /* con papel tapiz, el nombre lleva detrás el color del escritorio, como en los 90 */
 .tapizado #iconos .icono:not(.elegido) .nombre { background: var(--turquesa); }
+.gatito #iconos .icono:not(.elegido) .nombre { background: none; text-shadow: 0 0 1px #000, 0 0 2px #000, 1px 1px 1px #000, 0 0 5px rgba(60, 0, 25, .8); }
 .elegido .nombre { background: var(--marino); color: #fff; }
 .foto.elegido .figura::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 128, .5); }
 .sis.elegido img { filter: brightness(.62) sepia(1) hue-rotate(190deg) saturate(3); }

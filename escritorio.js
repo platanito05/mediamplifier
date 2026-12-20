@@ -747,8 +747,10 @@
   function tapizar(it) {
     tapizar.puesto = !!it;
     cuerpo.classList.toggle('tapizado', !!it);
+    cuerpo.classList.remove('gatito');
     $('#fondo').style.background = it ? `url("${it.src}") 0 0 / ${it.w > it.h ? 187 : 112}px auto` : '';
   }
+  tapizar.puesto = cuerpo.classList.contains('gatito'); // el de fábrica viene puesto desde el HTML
 
   /* ── Barra ── */
   $('#lupa').addEventListener('click', () => mover(!cerca));
