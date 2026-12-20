@@ -46,12 +46,7 @@ body {
 }
 .cerca #pc, .cerca #mesa { cursor: zoom-out; }
 #pc.mueve { transition: transform .95s cubic-bezier(.62, .02, .16, 1); }
-#foto { position: absolute; inset: 0; display: block; user-select: none; -webkit-user-drag: none; }
-/* sombra de apoyo bajo el teclado */
-#pc::before {
-  content: ''; position: absolute; left: 290px; right: 290px; top: 1262px; height: 54px;
-  background: radial-gradient(50% 50% at 50% 50%, rgba(40, 30, 10, .34), rgba(40, 30, 10, 0));
-}
+#foto { position: absolute; left: 0; top: 0; width: 2000px; height: 1414px; display: block; user-select: none; -webkit-user-drag: none; }
 
 #pista {
   position: absolute; left: 0; right: 0; bottom: 12%;
@@ -71,6 +66,7 @@ body {
   content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
   box-shadow: inset 0 0 5px 2px rgba(0, 12, 12, .9), inset 0 0 46px rgba(0, 20, 20, .34);
 }
+.apagado #vidrio::after { box-shadow: none; }
 .compacto.cerca #vidrio, .compacto.cerca #vidrio::after { border-radius: 0; box-shadow: none; }
 #tubo { position: absolute; inset: 0; background: #000; overflow: hidden; }
 .apagado #tubo { visibility: hidden; }
@@ -89,7 +85,7 @@ body {
 }
 
 #reflejo {
-  position: absolute; left: 662px; top: 203px; width: 672px; height: 530px;
+  position: absolute; left: 655px; top: 196px; width: 687px; height: 544px;
   pointer-events: none; opacity: .3; transition: opacity .9s;
 }
 .cerca #reflejo { opacity: .1; }
@@ -97,9 +93,9 @@ body {
 .apagado #reflejo { opacity: 0; }
 
 #led {
-  position: absolute; left: 1250px; top: 764px; width: 36px; height: 22px; pointer-events: none;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #77725a 62%, rgba(150, 142, 115, .75) 78%, rgba(206, 197, 173, 0));
+  /* render del mismo trozo con la luz apagada */
+  position: absolute; left: 1225px; top: 745px; width: 120px; height: 60px; pointer-events: none;
+  background: url(images/led-apagado.webp) 0 0 / 100% 100%;
   opacity: 0;
 }
 .apagado #led { opacity: 1; }

@@ -7,8 +7,9 @@
   <meta name="description" content="Trabajos de Martín Abelli, mediamplifier.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" type="image/png" href="images/favicon.png?v=9">
-  <link rel="preload" as="image" href="images/pc.webp">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="preload" as="image" href="images/pc-3d.webp" media="(min-width: 681px)">
+  <link rel="preload" as="image" href="images/pc-3d-movil.webp" media="(max-width: 680px)">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -18,9 +19,13 @@
   </header>
 
   <main id="mesa">
-    <!-- La escena mide 2000 × 1414, igual que la foto. escritorio.js la escala y la mueve como una cámara. -->
+    <!-- La escena mide 2000 × 1414, igual que el render. escritorio.js la escala y la mueve como una cámara. -->
     <div id="pc">
-      <img id="foto" src="images/pc.webp" width="2000" height="1414" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
+      <!-- Render de Blender: 4000 px para que el acercamiento se vea nítido, 2000 px en teléfonos. -->
+      <picture>
+        <source media="(max-width: 680px)" srcset="images/pc-3d-movil.webp">
+        <img id="foto" src="images/pc-3d.webp" width="2000" height="1414" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
+      </picture>
 
       <div id="vidrio">
         <div id="tubo">
@@ -97,13 +102,13 @@
         </div>
       </div>
 
-      <img id="reflejo" src="images/reflejo.webp" alt="" draggable="false">
+      <img id="reflejo" src="images/reflejo-3d.webp" alt="" draggable="false">
       <span id="led"></span>
       <button id="encendido" aria-label="Encender o apagar el monitor"></button>
     </div>
     <p id="pista">Toca la pantalla</p>
   </main>
 
-  <script src="escritorio.js?v=11"></script>
+  <script src="escritorio.js?v=12"></script>
 </body>
 </html>
