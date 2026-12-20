@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#5ba3ff">
   <link rel="icon" type="image/png" href="images/favicon.png?v=9">
   <link rel="preload" as="image" href="images/cielo.webp">
-  <link rel="preload" as="image" href="images/pc-ps1.webp" media="(min-width: 681px)">
-  <link rel="preload" as="image" href="images/pc-ps1-movil.webp" media="(max-width: 680px)">
+  <link rel="preload" as="image" href="images/pc-ps1.webp?v=2" media="(min-width: 681px)">
+  <link rel="preload" as="image" href="images/pc-ps1-movil.webp?v=2" media="(max-width: 680px)">
   <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body class="tapizado gatito">
@@ -27,8 +27,8 @@
     <div id="pc">
       <!-- Modelo de Blender dibujado como en PlayStation 1. ps1.js lo dibuja en vivo; esta imagen queda de respaldo. -->
       <picture>
-        <source media="(max-width: 680px)" srcset="images/pc-ps1-movil.webp">
-        <img id="foto" src="images/pc-ps1.webp" width="2000" height="1419" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
+        <source media="(max-width: 680px)" srcset="images/pc-ps1-movil.webp?v=2">
+        <img id="foto" src="images/pc-ps1.webp?v=2" width="2000" height="1419" alt="Computador de los años 90 con los trabajos en la pantalla" draggable="false">
       </picture>
 
       <img id="resplandor" src="images/resplandor-ps1.webp" alt="" draggable="false">
@@ -119,8 +119,8 @@
     <p id="pista">Toca la pantalla</p>
   </main>
 
-  <script src="ps1-datos.js?v=2"></script>
-  <script src="ps1.js?v=2"></script>
+  <script src="ps1-datos.js?v=3"></script>
+  <script src="ps1.js?v=3"></script>
   <script src="escritorio.js?v=16"></script>
 </body>
 </html>
