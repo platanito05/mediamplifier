@@ -14,7 +14,7 @@
   const espera = ms => new Promise(r => setTimeout(r, ms));
 
   const CUERPO = { x: 305, y: 117, w: 1391, h: 1180 };
-  const GABINETE = { x: 484, w: 1028 };
+  const CENICERO = 48; // borde izquierdo del cenicero, lo que más sobresale del PC
   const VIDRIO = { x: 662, y: 204, w: 671, h: 530 };
   const ANCHO_VIRTUAL = 560;
   const IG = 'https://instagram.com/mediamplifier';
@@ -167,10 +167,12 @@
     let cx, cy;
     if (!cerca) {
       const arriba = 58, abajo = 30;
-      const ancho = vw < vh ? GABINETE.w * 1.06 : CUERPO.w * 1.06;
-      escala = Math.min(vw / ancho, (vh - arriba - abajo) / CUERPO.h);
-      cx = CUERPO.x + CUERPO.w / 2;
+      const borde = 60, derecha = CUERPO.x + CUERPO.w; // borde: aire a los lados
+      escala = Math.min(vw / (derecha - CENICERO + borde * 2), (vh - arriba - abajo) / CUERPO.h * .8);
+      // al medio va el PC; si así el cenicero queda cortado, se corre lo justo para que entre
+      cx = Math.min(CUERPO.x + CUERPO.w / 2, CENICERO - borde + vw / 2 / escala);
       cy = CUERPO.y + CUERPO.h / 2 - (arriba - abajo) / 2 / escala;
+      $('#pista').style.setProperty('--base', vh / 2 + (CUERPO.y + CUERPO.h - cy) * escala + 'px'); // dónde termina el PC
     } else {
       escala = compacto
         ? Math.max(vw / VIDRIO.w, vh / VIDRIO.h) * 1.01

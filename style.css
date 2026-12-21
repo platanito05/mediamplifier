@@ -33,7 +33,7 @@ body {
   position: fixed; inset: 0 0 auto; z-index: 2;
   display: flex; justify-content: space-between; align-items: baseline;
   padding: max(22px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
-  font-size: 13px;
+  font-size: 13px; font-weight: 700;
   text-shadow: var(--halo);
   pointer-events: none;
   transition: opacity .4s;
@@ -60,7 +60,7 @@ body {
 .ps1 #resplandor, .ps1 #led { display: none; }
 
 #pista {
-  position: absolute; left: 0; right: 0; bottom: 12%;
+  position: absolute; left: 0; right: 0; top: calc(var(--base) + 30px);
   text-align: center; font-size: 13px; text-shadow: var(--halo);
   pointer-events: none; display: none;
 }
@@ -342,7 +342,7 @@ body {
 
 /* Acostado casi no hay alto: el trabajo ocupa toda la pantalla y sus controles van al lado */
 @media (orientation: landscape) {
-  .compacto:not(.cerca) #pista { bottom: auto; top: max(22px, env(safe-area-inset-top)); }
+  .compacto:not(.cerca) #pista { top: max(22px, env(safe-area-inset-top)); }
   .compacto.cerca .titulo { height: 34px; }
   .compacto.cerca .carpeta-vista .icono { width: 92px; }
   .compacto.cerca .titulo button { height: 30px; }

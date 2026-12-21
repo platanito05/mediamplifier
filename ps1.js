@@ -251,7 +251,7 @@
   }
 
   /* El humo se mueve solo, así que obliga a dibujar siempre. Se detiene cuando no se ve: de cerca, con el
-     cenicero fuera de la ventana (teléfonos) o con «reducir movimiento», que lo deja quieto. */
+     cenicero fuera de la ventana o con «reducir movimiento», que lo deja quieto. */
   let cerca = cuerpo.classList.contains('cerca'), viaja = 0, aLaVista = false;
   const humea = t => aLaVista && !quieto.matches && (!cerca || t < viaja);
   const asomado = () => {
