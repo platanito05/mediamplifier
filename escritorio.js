@@ -41,6 +41,7 @@
   }
   addEventListener('pageshow', () => { cargada = true; volar(); });
   document.addEventListener('visibilitychange', volar);
+  addEventListener('touchstart', () => {}, { passive: true }); // sin esto, iOS no hunde los botones al tocarlos
   addEventListener('click', volar, true); // si el teléfono ahorra batería, el video espera al primer toque
 
   /* ── Vidrio convexo ──
@@ -159,9 +160,10 @@
   const barraAlto = () => $('#barra').offsetHeight;
 
   function encuadrar(animar) {
-    const vw = innerWidth, vh = innerHeight;
+    const vw = cuerpo.clientWidth, vh = cuerpo.clientHeight;
     compacto = Math.min(vw, vh) < 600;
     cuerpo.classList.toggle('compacto', compacto);
+    $('meta[name=theme-color]').content = compacto && cerca ? '#c0c0c0' : '#5ba3ff'; // la barra del navegador
     let cx, cy;
     if (!cerca) {
       const arriba = 58, abajo = 30;
@@ -198,8 +200,8 @@
   function medir() {
     const lleno = compacto && cerca; // en teléfono, de cerca, la pantalla es la del teléfono: plana
     const ax = lleno ? 1 : AX, ay = lleno ? 1 : AY;
-    W = lleno ? innerWidth : ANCHO_VIRTUAL;
-    H = lleno ? innerHeight : Math.round(ANCHO_VIRTUAL * VIDRIO.h * AY / (VIDRIO.w * AX));
+    W = lleno ? cuerpo.clientWidth : ANCHO_VIRTUAL;
+    H = lleno ? cuerpo.clientHeight : Math.round(ANCHO_VIRTUAL * VIDRIO.h * AY / (VIDRIO.w * AX));
     os.style.width = W + 'px';
     os.style.height = H + 'px';
     // La lente mide lo que ocupa en pantalla (deshace la escala de la escena), para que la curva salga nítida.
@@ -213,19 +215,20 @@
     flecha();
   }
 
-  async function mover(a) {
+  async function mover(a, viaje = true) { // sin viaje, la cámara ya aparece en su lugar
     if (a === cerca) return;
     const mio = ++turno;
     cerca = a;
     cerrarMenus();
     cuerpo.classList.toggle('cerca', cerca);
+    sellar();
     const lupa = $('#lupa');
     lupa.title = cerca ? 'Alejar' : 'Acercar';
     lupa.setAttribute('aria-label', lupa.title);
     $('img', lupa).src = `images/iconos/${cerca ? 'alejar' : 'acercar'}.png`;
-    encuadrar(true);
+    encuadrar(viaje);
     if (!cerca) volar();
-    if (!compacto) { medir(); return; }
+    if (!compacto || !viaje) { medir(); if (compacto) organizar(); return; }
     // En teléfono la pantalla cambia de resolución: negro un instante, como un monitor real.
     cuerpo.classList.add('cambio-modo');
     await espera(calma ? 0 : 900);
@@ -241,6 +244,7 @@
     encuadrar(false);
     medir();
     if (compacto || antes !== compacto) organizar();
+    if (compacto) ventanas.forEach(v => v.ajustar?.()); // al girar el teléfono, el trabajo vuelve a caber entero
     volar();
   });
 
@@ -353,8 +357,11 @@
     const sistema = vis.filter(li => li.classList.contains('sistema'));
     const poner = (li, x, y, w) => Object.assign(li.style, { left: x + 'px', top: y + 'px', width: w ? w + 'px' : '' });
     if (lleno) {
-      const cols = Math.max(4, Math.floor((W - 8) / 92)), cw = (W - 8) / cols;
-      [...trabajos, ...sistema].forEach((li, i) => poner(li, 4 + (i % cols) * cw, 10 + Math.floor(i / cols) * 98, cw));
+      const todos = [...trabajos, ...sistema], ancho = lista.clientWidth - 8, util = lista.clientHeight - 8;
+      const cols = Math.max(4, Math.floor(ancho / 92)), cw = ancho / cols, filas = Math.ceil(todos.length / cols);
+      // Si caben todos, se reparten. Si no, la última fila queda cortada a la mitad: así se nota que hay más abajo.
+      const fh = util / filas >= 87 ? Math.min(98, util / filas) : limita(util / (Math.floor(util / 98) + .5), 87, 104);
+      todos.forEach((li, i) => poner(li, 4 + (i % cols) * cw, 8 + Math.floor(i / cols) * fh, cw));
       return;
     }
     const ch = 79, filas = Math.floor((alto - 6) / ch);
@@ -377,13 +384,45 @@
     else abrirFoto(item);
   }
 
+  /* Con el dedo no hay clic derecho: el menú sale al dejar el dedo puesto, y el toque que cierra un menú no abre
+     lo que hay debajo. En los dos casos el clic que viene después no cuenta. */
+  let tragar = false;
+  addEventListener('pointerdown', () => { tragar = false; }, true);
+  addEventListener('click', e => {
+    if (!tragar || !e.target.closest?.('#os')) return;
+    tragar = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+  function sostener(e) {
+    const deja = () => {
+      clearTimeout(espero);
+      for (const t of ['pointerup', 'pointercancel', 'pointermove']) removeEventListener(t, mira);
+    };
+    const mira = ev => { if (ev.type !== 'pointermove' || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 8) deja(); };
+    const espero = setTimeout(() => {
+      deja();
+      if (!e.target.isConnected || !contextual.hidden) return;
+      tragar = true;
+      ofrecer(e.target, e);
+    }, 480);
+    for (const t of ['pointerup', 'pointercancel', 'pointermove']) addEventListener(t, mira);
+  }
+
   os.addEventListener('pointerdown', e => {
     ultimoPuntero = e.pointerType || 'mouse';
-    if (!e.target.closest('.menu, #inicio')) cerrarMenus();
+    const dedo = ultimoPuntero !== 'mouse';
+    if (!e.target.closest('.menu, #inicio')) {
+      if (dedo && !(menuInicio.hidden && contextual.hidden)) tragar = true;
+      cerrarMenus();
+    }
     aviso.hidden = true;
     if (e.button !== 0) return;
     const icono = e.target.closest('.icono');
-    if (ultimoPuntero !== 'mouse') return;
+    if (dedo) {
+      if (!tragar && (icono || e.target === lista)) sostener(e);
+      return;
+    }
     if (icono) {
       if (!icono.classList.contains('elegido')) elegir(icono, e.ctrlKey || e.metaKey || e.shiftKey);
       if (lista.contains(icono)) moverIconos(e, icono);
@@ -551,6 +590,7 @@
       o.tarea.classList.toggle('activa', o === v);
     });
     if (v) { v.el.classList.remove('min'); v.el.style.zIndex = ++capa; }
+    sellar();
     rutear();
   }
   const siguiente = () => ventanas.filter(o => !o.el.classList.contains('min')).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0] || null;
@@ -568,8 +608,34 @@
   function rutear() {
     const n = activa?.item?.proyecto;
     const url = n ? `?project=${n}` : location.pathname;
-    if (rutear.listo) history.replaceState(null, '', url);
+    if (rutear.listo) history.replaceState({ paso, raiz }, '', url);
+    cuerpo.classList.toggle('viendo', !!activa?.item);
   }
+
+  /* ── Botón «atrás» ──
+     En teléfono cada paso hacia adentro (acercarse, abrir una ventana) es una entrada del historial. Así «atrás»
+     cierra lo último que se abrió, en vez de salir del sitio. `raiz` es el paso en que partió la visita: quien
+     llega por un enlace ?project=N ya está adentro, y con «atrás» vuelve al lugar de donde venía. */
+  let paso = history.state?.paso || 0, raiz = history.state?.raiz || 0, volviendo = false;
+  const hondo = () => cerca ? 1 + ventanas.filter(v => !v.el.classList.contains('min')).length : 0;
+  function sellar() {
+    if (!rutear.listo || volviendo || !compacto) return;
+    const meta = hondo(), hasta = Math.max(meta, raiz);
+    while (paso < meta) history.pushState({ paso: ++paso, raiz }, '');
+    if (paso > hasta) { volviendo = true; history.go(hasta - paso); return; } // sigue en popstate
+    if (meta < raiz) { paso = raiz = meta; rutear(); }
+  }
+  addEventListener('popstate', e => {
+    paso = e.state?.paso || 0;
+    if (!volviendo) {
+      volviendo = true;
+      cerrarMenus();
+      while (hondo() > paso) { const v = siguiente(); if (v) cerrar(v); else mover(false); }
+    }
+    volviendo = false;
+    rutear();
+    sellar();
+  });
 
   /* ── Visor de imágenes ── */
   const precarga = item => { new Image().src = item.src; };
@@ -586,6 +652,7 @@
     const [w, h] = tam();
     v = crearVentana({ titulo: item.nombre, icono: 'images/iconos/imagen.png', w, h });
     v.foco = item.icono;
+    v.el.classList.add('visor');
 
     const lienzo = crea('div', 'lienzo ajustada'), img = crea('img');
     lienzo.append(img);
@@ -602,6 +669,7 @@
       img.style.backgroundImage = `url("${it.mini}")`;
       img.alt = it.nombre.replace(/\.jpg$/, '');
       img.width = it.w; img.height = it.h;
+      if (img.getAttribute('src') !== it.src) img.removeAttribute('src'); // mientras baja se ve su miniatura, no el trabajo anterior
       img.src = it.src;
       const i = archivos.indexOf(it), n = archivos.length;
       $('.dato', pie).textContent = `${i + 1} de ${n}`;
@@ -612,22 +680,34 @@
       v.mostrar(archivos[(archivos.indexOf(v.item) + d + archivos.length) % archivos.length]);
       if (!v.tocada && !v.el.classList.contains('max')) v.medida(...tam(), false);
     };
-    const ajustar = () => {
+    const ampliada = () => lienzo.classList.contains('ampliada');
+    const base = () => Math.min(lienzo.clientWidth - 4, (lienzo.clientHeight - 4) * v.item.w / v.item.h); // ancho con que cabe entero, sin el borde de 2 px
+    const ajustar = v.ajustar = () => {
       lienzo.className = 'lienzo ajustada';
-      img.style.width = '';
+      img.style.width = img.style.transform = '';
       $('[data-z]', pie).textContent = 'Ampliar';
     };
-    const ampliar = (fx = .5, fy = .5) => {
-      const natural = v.item.w / (compacto ? 1 : VIDRIO.w / W * escala);
-      const base = Math.min(lienzo.clientWidth, lienzo.clientHeight * v.item.w / v.item.h);
-      const ancho = Math.max(base * 2, Math.min(natural, base * 4));
+    const agrandar = ancho => {
       lienzo.className = 'lienzo ampliada';
       img.style.width = ancho + 'px';
-      lienzo.scrollLeft = fx * ancho - lienzo.clientWidth / 2;
-      lienzo.scrollTop = fy * ancho * v.item.h / v.item.w - lienzo.clientHeight / 2;
+      img.style.transform = '';
       $('[data-z]', pie).textContent = 'Ajustar';
     };
-    const alternar = (fx, fy) => lienzo.classList.contains('ampliada') ? ajustar() : ampliar(fx, fy);
+    const ampliar = (fx = .5, fy = .5) => {
+      const natural = v.item.w / (compacto ? 1 : VIDRIO.w / W * escala), b = base();
+      const ancho = Math.max(b * 2, Math.min(natural, b * 4));
+      agrandar(ancho);
+      lienzo.scrollLeft = fx * ancho - lienzo.clientWidth / 2;
+      lienzo.scrollTop = fy * ancho * v.item.h / v.item.w - lienzo.clientHeight / 2;
+    };
+    const alternar = (fx, fy) => ampliada() ? ajustar() : ampliar(fx, fy);
+    // dónde está el trabajo en la pantalla: ajustado, su etiqueta ocupa todo el lienzo pero la imagen no
+    const cuadro = () => {
+      const r = img.getBoundingClientRect(), rel = v.item.w / v.item.h;
+      const w = Math.min(r.width, r.height * rel), h = w / rel;
+      return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h, r };
+    };
+    const enCuadro = p => { const c = cuadro(); return [limita((p.x - c.x) / c.w, 0, 1), limita((p.y - c.y) / c.h, 0, 1)]; };
 
     pie.addEventListener('click', e => {
       const b = e.target.closest('button');
@@ -635,21 +715,116 @@
       if ('z' in b.dataset) alternar(); else v.pasar(+b.dataset.i);
     });
     lienzo.addEventListener('dblclick', e => {
-      const r = lienzo.getBoundingClientRect(), rel = v.item.w / v.item.h;
-      const iw = Math.min(r.width, r.height * rel), ih = iw / rel;
-      alternar(limita((e.clientX - r.left - (r.width - iw) / 2) / iw, 0, 1), limita((e.clientY - r.top - (r.height - ih) / 2) / ih, 0, 1));
+      if (ultimoPuntero === 'mouse') alternar(...enCuadro({ x: e.clientX, y: e.clientY }));
     });
     lienzo.addEventListener('pointerdown', e => {
-      if (e.button) return;
-      if (lienzo.classList.contains('ampliada')) {
-        if ((e.pointerType !== 'mouse' && compacto) || e.target !== img) return; // en teléfono desliza el navegador
-        const x = lienzo.scrollLeft, y = lienzo.scrollTop;
-        arrastrar(e, (dx, dy) => { lienzo.scrollLeft = x - dx; lienzo.scrollTop = y - dy; });
-      } else if (e.pointerType !== 'mouse') {
-        let d = 0;
-        arrastrar(e, dx => { d = dx; }, () => { if (Math.abs(d) > 40) v.pasar(d < 0 ? 1 : -1); });
-      }
+      if (e.pointerType !== 'mouse') return tocar(e);
+      if (e.button || !ampliada() || e.target !== img) return;
+      const x = lienzo.scrollLeft, y = lienzo.scrollTop;
+      arrastrar(e, (dx, dy) => { lienzo.scrollLeft = x - dx; lienzo.scrollTop = y - dy; });
     });
+
+    /* Con los dedos: deslizar pasa al siguiente, pellizcar o tocar dos veces amplía, y ampliado se recorre con un dedo. */
+    const dedos = new Map();
+    let gesto = null, toque = null, vuelo = 0;
+    const porte = () => lienzo.getBoundingClientRect().width / lienzo.offsetWidth; // píxeles de pantalla por píxel del escritorio
+    const animar = (de, a, ms, curva) => img.animate([{ transform: de }, { transform: a }], { duration: calma ? 0 : ms, easing: curva });
+
+    // Lleva la imagen con suavidad desde donde se veía hasta donde quedó
+    function acomodar(antes) {
+      const c = cuadro(), e = porte(), k = antes.w / c.w;
+      const x = (antes.x - c.r.left - (c.x - c.r.left) * k) / e, y = (antes.y - c.r.top - (c.y - c.r.top) * k) / e;
+      animar(`translate(${x}px, ${y}px) scale(${k})`, 'none', 200, 'ease-out');
+    }
+    // El gesto parte de nuevo cada vez que se suma o se levanta un dedo
+    function agarrar() {
+      const [a, b] = dedos.values(), e = porte();
+      if (b) {
+        if (!ampliada()) agrandar(base());
+        const c = cuadro();
+        gesto = { tipo: 'pellizco', e, c, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, ancho: c.w / e, k: 1 };
+      } else gesto = { tipo: ampliada() ? 'mover' : 'pasar', e, x: a.x, y: a.y, izq: lienzo.scrollLeft, arr: lienzo.scrollTop, dx: 0, vx: 0, vy: 0, ux: a.x, uy: a.y, t: a.t };
+    }
+    function tocar(e) {
+      if (!dedos.size) {
+        cancelAnimationFrame(vuelo);
+        img.getAnimations().forEach(a => a.cancel());
+        for (const t of ['pointermove', 'pointerup', 'pointercancel']) addEventListener(t, seguir);
+      }
+      if (dedos.size > 1) return;
+      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, t0: e.timeStamp });
+      if (dedos.size > 1) { toque = null; img.style.transform = ''; }
+      agarrar();
+    }
+    function seguir(e) {
+      const p = dedos.get(e.pointerId);
+      if (!p) return;
+      if (e.type !== 'pointermove') return soltar(e, p);
+      Object.assign(p, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+      const g = gesto;
+      if (g.tipo === 'pellizco') {
+        const [a, b] = dedos.values(), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, tope = base();
+        g.k = limita(Math.hypot(a.x - b.x, a.y - b.y) / g.d, tope * .85 / g.ancho, tope * 5 / g.ancho);
+        img.style.transform = `translate(${(x - g.x + (g.x - g.c.x) * (1 - g.k)) / g.e}px, ${(y - g.y + (g.y - g.c.y) * (1 - g.k)) / g.e}px) scale(${g.k})`;
+        return;
+      }
+      const dx = (p.x - g.x) / g.e, dy = (p.y - g.y) / g.e, dt = Math.max(1, p.t - g.t);
+      g.vx = g.vx * .4 + (p.x - g.ux) / g.e / dt * .6; g.vy = g.vy * .4 + (p.y - g.uy) / g.e / dt * .6;
+      g.ux = p.x; g.uy = p.y; g.t = p.t; g.dx = dx;
+      if (g.tipo === 'pasar') img.style.transform = `translateX(${dx}px)`;
+      else { lienzo.scrollLeft = g.izq - dx; lienzo.scrollTop = g.arr - dy; }
+    }
+    function soltar(e, p) {
+      const g = gesto, cortado = e.type === 'pointercancel';
+      dedos.delete(e.pointerId);
+      if (!dedos.size) for (const t of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(t, seguir);
+      if (g.tipo === 'pellizco') {
+        const antes = cuadro(), ancho = g.ancho * g.k;
+        if (ancho < base() * 1.06) ajustar();
+        else {
+          agrandar(ancho);
+          const c = cuadro();
+          lienzo.scrollLeft += (c.x - antes.x) / g.e; lienzo.scrollTop += (c.y - antes.y) / g.e;
+        }
+        acomodar(antes);
+        if (dedos.size) agarrar();
+        return;
+      }
+      // dos toques seguidos en el mismo lugar
+      if (!cortado && e.timeStamp - p.t0 < 300 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 10) {
+        img.style.transform = '';
+        if (toque && e.timeStamp - toque.t < 350 && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 30) {
+          const antes = cuadro(), f = enCuadro({ x: e.clientX, y: e.clientY });
+          toque = null;
+          alternar(...f);
+          acomodar(antes);
+        } else toque = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+        return;
+      }
+      toque = null;
+      if (g.tipo === 'pasar') {
+        const de = `translateX(${g.dx}px)`, d = g.dx < 0 ? 1 : -1;
+        img.style.transform = '';
+        if (cortado || !(Math.abs(g.dx) > 40 || (Math.abs(g.dx) > 12 && g.vx * -d > .35))) { animar(de, 'none', 180, 'ease-out'); return; }
+        const ancho = lienzo.offsetWidth;
+        animar(de, `translateX(${-d * ancho}px)`, 120, 'ease-in').finished.catch(() => {}).then(() => {
+          if (!v.el.isConnected) return;
+          v.pasar(d);
+          animar(`translateX(${d * ancho}px)`, 'none', 180, 'ease-out');
+        });
+        return;
+      }
+      // ampliado: al soltar sigue de largo un poco
+      if (cortado || calma || e.timeStamp - g.t > 60) return;
+      let { vx, vy } = g, antes = performance.now(), x = lienzo.scrollLeft, y = lienzo.scrollTop;
+      const seguirDeLargo = t => {
+        const dt = Math.min(40, Math.max(0, t - antes)), roce = Math.exp(-dt / 325);
+        antes = t; x -= vx * dt; y -= vy * dt; vx *= roce; vy *= roce;
+        lienzo.scrollLeft = x; lienzo.scrollTop = y;
+        if (Math.hypot(vx, vy) > .02 && v.el.isConnected && ampliada()) vuelo = requestAnimationFrame(seguirDeLargo);
+      };
+      vuelo = requestAnimationFrame(seguirDeLargo);
+    }
     v.mostrar(item);
   }
 
@@ -691,6 +866,7 @@
       li.item.icono.classList.remove('elegido');
       carpetas.papelera.hijos.push(li.item);
     });
+    if (compacto) organizar();
     refrescarPapelera();
   }
   function restaurar(items) {
@@ -731,8 +907,12 @@
 
   os.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (e.target.closest('#barra, .menu, #arranque, .titulo, .pie')) return;
-    const icono = e.target.closest('.icono');
+    if (ultimoPuntero !== 'mouse') tragar = true; // Android también lo avisa al dejar el dedo puesto
+    ofrecer(e.target, e);
+  });
+  function ofrecer(donde, e) {
+    if (donde.closest('#barra, .menu, #arranque, .titulo, .pie')) return;
+    const icono = donde.closest('.icono');
     let opciones;
     if (icono) {
       const it = icono.item, enPapelera = carpetas.papelera.hijos.includes(it);
@@ -743,7 +923,7 @@
       else if (it.li && !it.li.classList.contains('sistema')) {
         opciones.push(null, ['Eliminar', () => botar($$('#iconos .elegido').map(a => a.parentNode).filter(li => !li.classList.contains('sistema')))]);
       }
-    } else if (e.target === lista) {
+    } else if (donde === lista) {
       opciones = [['Organizar iconos', organizar], ['Quitar papel tapiz', () => tapizar(null), !tapizar.puesto]];
     } else return;
     cerrarMenus();
@@ -760,7 +940,7 @@
     const p = punto(e);
     contextual.style.left = limita(p.x, 0, W - contextual.offsetWidth) + 'px';
     contextual.style.top = limita(p.y, 0, H - contextual.offsetHeight - 2) + 'px';
-  });
+  }
 
   function tapizar(it) {
     tapizar.puesto = !!it;
@@ -863,12 +1043,11 @@
   const pedido = parseInt(params.get('project'), 10);
   const directo = archivos.find(a => a.proyecto === pedido);
   if (directo) {
-    cerca = false;
-    mover(true);
-    encuadrar(false);
-    if (compacto) { turno++; cuerpo.classList.remove('cambio-modo'); medir(); organizar(); }
+    mover(true, false);
     abrirFoto(directo);
     abrir.hecho = true;
+  } else if (compacto && paso) { // el teléfono recargó la pestaña: se vuelve al escritorio, donde estaba
+    mover(true, false);
   } else if (!calma && !sessionStorage.getItem('arranco')) {
     const foto = $('#foto');
     const listo = () => { clase('encendiendo', 500); arranque(); };
@@ -876,4 +1055,7 @@
   }
   sessionStorage.setItem('arranco', '1');
   rutear.listo = true;
+  if (!history.state && compacto) paso = raiz = hondo();
+  rutear();
+  sellar();
 })();

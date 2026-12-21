@@ -32,19 +32,21 @@ body {
 #cabecera {
   position: fixed; inset: 0 0 auto; z-index: 2;
   display: flex; justify-content: space-between; align-items: baseline;
-  padding: max(22px, env(safe-area-inset-top)) 32px 0;
+  padding: max(22px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
   font-size: 13px;
   text-shadow: var(--halo);
   pointer-events: none;
   transition: opacity .4s;
 }
 #cabecera h1 { font: inherit; }
-#cabecera a { color: inherit; text-decoration: none; pointer-events: auto; padding: 8px; margin: -8px; }
+#cabecera a { color: inherit; text-decoration: none; pointer-events: auto; padding: 14px; margin: -14px; }
 #cabecera a:hover { text-decoration: underline; }
 .cerca #cabecera { opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.cerca #cabecera a { pointer-events: none; } /* mientras se desvanece no tapa la X de las ventanas */
 
 /* ── Escena ── */
-#mesa { position: absolute; inset: 0; overflow: hidden; }
+#mesa { position: absolute; inset: 0; }
+#mesa, #vidrio, #tubo, #os { overflow: hidden; overflow: clip; } /* que nada adentro pueda correr la escena, ni al enfocar un ícono */
 #pc {
   position: absolute; left: 0; top: 0; width: 2000px; height: 1414px;
   transform-origin: 0 0;
@@ -76,11 +78,10 @@ body {
 #vidrio {
   position: absolute; left: 662px; top: 204px; width: 671px; height: 530px;
   border-radius: 10px;
-  overflow: hidden;
   cursor: default;
 }
 .compacto.cerca #vidrio { border-radius: 0; }
-#tubo { position: absolute; inset: 0; background: #030808; overflow: hidden; isolation: isolate; }
+#tubo { position: absolute; inset: 0; background: #030808; isolation: isolate; }
 /* escritorio.js le da el tamaño real en pantalla y el filtro que la comba */
 #lente { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 /* borde de la imagen: tapa los escalones de la curva y redondea las esquinas */
@@ -162,7 +163,7 @@ body {
 
 /* ── Sistema ── */
 #os {
-  position: absolute; left: 0; top: 0; overflow: hidden;
+  position: absolute; left: 0; top: 0;
   transform-origin: 0 0;
   background: var(--turquesa);
   font: 11px/13px 'MS Sans Serif', 'Microsoft Sans Serif', Tahoma, Arial, sans-serif;
@@ -236,10 +237,10 @@ body {
   background: var(--gris-oscuro); box-shadow: var(--campo); padding: 2px;
   display: grid; place-items: center;
 }
-.lienzo img { display: block; width: 100%; height: 100%; object-fit: contain; min-width: 0; min-height: 0; background: center / contain no-repeat; image-rendering: auto; }
-.lienzo.ajustada { touch-action: none; }
-.lienzo.ampliada { overflow: auto; display: block; }
-.lienzo.ampliada img { height: auto; }
+.lienzo img { display: block; width: 100%; height: 100%; object-fit: contain; min-width: 0; min-height: 0; background: center / contain no-repeat; image-rendering: auto; transform-origin: 0 0; }
+.lienzo { touch-action: none; } /* los gestos los lleva escritorio.js */
+.lienzo.ampliada { overflow: auto; display: flex; }
+.lienzo.ampliada img { height: auto; flex: none; margin: auto; } /* al medio si cabe; si no, se recorre entera */
 .pie { flex: none; display: flex; align-items: center; gap: 2px; padding-top: 3px; height: 23px; }
 .pie button { height: 20px; min-width: 24px; padding: 0 7px; display: grid; place-items: center; white-space: nowrap; }
 .pie .dato { flex: 1; min-width: 0; height: 20px; padding: 3px 5px 0; box-shadow: var(--fino); white-space: nowrap; overflow: hidden; }
@@ -303,34 +304,63 @@ body {
 }
 @keyframes correr { to { background-position: 280px 0; } }
 
-/* ── Teléfono: de cerca, el escritorio ocupa toda la pantalla ── */
-.compacto.cerca {
-  --barra: calc(42px + env(safe-area-inset-bottom));
-}
+/* ── Teléfono: de cerca, el escritorio ocupa toda la pantalla ──
+   --si, --sd, --st y --sb son los bordes que tapan la cámara, las esquinas redondas y la barra de inicio. */
+.compacto { --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --si: env(safe-area-inset-left, 0px); --sd: env(safe-area-inset-right, 0px); }
+.compacto.cerca { --barra: calc(42px + var(--sb)); background: var(--gris); }
 .compacto:not(.cerca) #os { pointer-events: none; }
 .compacto.cerca #os { font-size: 12px; line-height: 14px; }
-.compacto.cerca #iconos { overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.compacto.cerca .figura img { max-width: 58px; max-height: 56px; }
-.compacto.cerca .caja { height: 58px; }
-.compacto.cerca #iconos .icono { width: 100%; min-height: 92px; }
+.compacto.cerca #iconos { inset: var(--st) var(--sd) var(--barra) var(--si); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.compacto.cerca #iconos::-webkit-scrollbar, .compacto.cerca .lienzo::-webkit-scrollbar { display: none; }
+.compacto.cerca .lienzo { scrollbar-width: none; }
+.compacto.cerca .figura img { max-width: 58px; max-height: 54px; }
+.compacto.cerca .caja { height: 56px; }
+.compacto.cerca #iconos .icono { width: 100%; min-height: 86px; }
 .compacto.cerca .nombre { max-width: 100%; }
-.compacto.cerca .carpeta-vista .icono { width: 88px; }
-.compacto.cerca .ventana { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+.compacto.cerca .carpeta-vista { overscroll-behavior: contain; padding: 12px 4px; gap: 10px 0; }
+.compacto.cerca .carpeta-vista .icono { width: max(25%, 88px); }
+.compacto.cerca .ventana {
+  left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;
+  padding: calc(3px + var(--st)) calc(3px + var(--sd)) 3px calc(3px + var(--si));
+}
 .compacto.cerca .tirador, .compacto.cerca .titulo button[data-v=min], .compacto.cerca .titulo button[data-v=max] { display: none; }
-.compacto.cerca .titulo { height: 38px; padding: 0 4px 0 8px; font-size: 13px; }
-.compacto.cerca .titulo button { width: 40px; height: 32px; }
+.compacto.cerca .titulo { height: 40px; padding: 0 3px 0 8px; font-size: 14px; line-height: 17px; }
+.compacto.cerca .titulo button { width: 44px; height: 34px; }
 .compacto.cerca .titulo svg { width: 12px; height: 12px; }
-.compacto.cerca .pie { height: 45px; }
-.compacto.cerca .pie button { height: 42px; min-width: 48px; }
-.compacto.cerca .pie .dato { height: 42px; padding-top: 14px; }
-.compacto.cerca #barra { padding-left: 2px; padding-right: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
+.compacto.cerca .pie { height: 47px; font-size: 13px; }
+.compacto.cerca .pie button { height: 44px; min-width: 52px; }
+.compacto.cerca .pie button svg { transform: scale(1.5); }
+.compacto.cerca .pie .dato { height: 44px; padding-top: 15px; }
+.compacto.cerca #barra { padding: 4px calc(2px + var(--sd)) calc(2px + var(--sb)) calc(2px + var(--si)); }
 .compacto.cerca #inicio { padding: 0 10px 0 7px; }
 .compacto.cerca #inicio img { width: 20px; height: 20px; }
-.compacto.cerca #bandeja button { width: 40px; height: 34px; }
+.compacto.cerca #bandeja button { width: 44px; height: 36px; }
 .compacto.cerca #bandeja button img { width: 20px; height: 20px; }
-.compacto.cerca .menu button { padding-top: 11px; padding-bottom: 11px; }
+.compacto.cerca #inicio-menu { left: calc(2px + var(--si)); }
+.compacto.cerca .menu button, .compacto.cerca #contextual button { padding-top: 13px; padding-bottom: 13px; font-size: 14px; }
+.compacto.cerca .menu button { -webkit-touch-callout: none; }
 
-@media (max-width: 680px) { #cabecera { padding-left: 20px; padding-right: 20px; } }
+/* Acostado casi no hay alto: el trabajo ocupa toda la pantalla y sus controles van al lado */
+@media (orientation: landscape) {
+  .compacto:not(.cerca) #pista { bottom: auto; top: max(22px, env(safe-area-inset-top)); }
+  .compacto.cerca .titulo { height: 34px; }
+  .compacto.cerca .carpeta-vista .icono { width: 92px; }
+  .compacto.cerca .titulo button { height: 30px; }
+  .compacto.cerca .menu button, .compacto.cerca #contextual button { padding-top: 10px; padding-bottom: 10px; }
+  .compacto.cerca.viendo #ventanas { bottom: 0; z-index: 21; }
+  .compacto.cerca .visor { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 62px 40px; column-gap: 3px; padding-bottom: calc(3px + var(--sb)); }
+  .compacto.cerca .visor.min { display: none; }
+  .compacto.cerca .visor .lienzo { grid-area: 1 / 1; margin: 0; }
+  .compacto.cerca .visor .pie { grid-area: 1 / 2; height: auto; padding: 0; flex-direction: column; align-items: stretch; }
+  .compacto.cerca .visor .pie button { flex: 1; min-width: 0; max-height: 72px; padding: 0; }
+  .compacto.cerca .visor .pie .dato { flex: none; order: 1; height: 30px; padding: 8px 0 0; text-align: center; }
+  .compacto.cerca .visor .pie [data-z] { order: 2; margin-top: auto; }
+  .compacto.cerca .visor .titulo { grid-area: 1 / 3; height: auto; flex-direction: column-reverse; padding: 2px 0 8px; gap: 8px; }
+  .compacto.cerca .visor .titulo button { width: 36px; height: 36px; margin: 0 !important; }
+  .compacto.cerca .visor .titulo > span { writing-mode: vertical-rl; transform: rotate(180deg); min-height: 0; text-align: right; }
+}
+
+@media (max-width: 680px) { #cabecera { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); } }
 @media (prefers-reduced-motion: reduce) {
   #pc.mueve { transition: none; }
   .apagando #tubo, .encendiendo #tubo { animation-duration: .01s; }
