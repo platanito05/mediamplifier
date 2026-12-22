@@ -166,7 +166,7 @@
   let escala = 1, viva = false, seg = 8; // seg: el reloj del humo
   function dibujar() {
     const ox = CX + cam.x, oz = CZ + cam.z, c = cuerpo.classList;
-    const apagado = c.contains('apagado') || c.contains('apagando');
+    const apagado = c.contains('apagado') || c.contains('apagando'), sin = c.contains('sin-cenicero');
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, W, H);
     gl.enable(gl.DEPTH_TEST);
@@ -181,20 +181,22 @@
     else gl.uniform4f(U.brillo, 40, 205, 200, apagado ? 0 : .42);
     gl.uniform1fv(U.hundida, hundida);
     gl.uniform1i(U.piso, 0);
-    gl.drawElements(gl.TRIANGLES, M.caras * 6, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, (sin ? delPC : M.caras) * 6, gl.UNSIGNED_SHORT, 0);
     gl.uniform1i(U.piso, 1);
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, M.caras * 12);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    gl.uniform1i(U.piso, 2);
-    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, M.caras * 12 + 12);
-    gl.useProgram(humo);
-    gl.uniform3f(UH.ojo, ox, CY, oz);
-    gl.uniform2f(UH.C, 1000 + 100 * ox, 707 - 100 * oz);
-    gl.uniform1f(UH.seg, seg);
-    for (const n of [1, 0]) { gl.uniform1f(UH.hebra, n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 66); }
-    gl.useProgram(prog);
+    if (!sin) {
+      gl.uniform1i(U.piso, 2);
+      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, M.caras * 12 + 12);
+      gl.useProgram(humo);
+      gl.uniform3f(UH.ojo, ox, CY, oz);
+      gl.uniform2f(UH.C, 1000 + 100 * ox, 707 - 100 * oz);
+      gl.uniform1f(UH.seg, seg);
+      for (const n of [1, 0]) { gl.uniform1f(UH.hebra, n); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 66); }
+      gl.useProgram(prog);
+    }
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
@@ -207,6 +209,9 @@
      la tecla se escaparía del mouse al bajar y quedaría tiritando. */
   const hundida = new Float32Array(M.teclas + 1), suelta = new Float64Array(M.teclas + 1), teclas = [];
   const vista = new DataView(datos.buffer);
+  /* las caras del cenicero son las últimas del modelo, a la izquierda de todo: sin ellas queda solo el PC */
+  let delPC = M.caras;
+  while (delPC && [0, 1, 2, 3].every(v => vista.getInt16((delPC - 1) * 96 + v * 24, true) / 1000 < x0)) delPC--;
   for (let i = 0; i < M.caras; i++) {
     const k = vista.getUint8(i * 96 + 22);
     if (!k) continue;
@@ -251,12 +256,13 @@
   }
 
   /* El humo se mueve solo, así que obliga a dibujar siempre. Se detiene cuando no se ve: de cerca, con el
-     cenicero fuera de la ventana o con «reducir movimiento», que lo deja quieto. */
-  let cerca = cuerpo.classList.contains('cerca'), viaja = 0, aLaVista = false;
-  const humea = t => aLaVista && !quieto.matches && (!cerca || t < viaja);
+     cenicero fuera de la ventana (también al bajar la página) o quitado (teléfonos), o con «reducir movimiento», que lo deja quieto. */
+  let cerca = cuerpo.classList.contains('cerca'), viaja = 0, aLaVista = false, fuera = false;
+  const humea = t => aLaVista && !quieto.matches && !cuerpo.classList.contains('sin-cenicero') && (!cerca || t < viaja);
   const asomado = () => {
     const r = pc.getBoundingClientRect(), [x] = punto([ex + M.cenicero[2], ey, M.piso], CX, CZ);
-    aLaVista = r.left + x / W * r.width > 0;
+    fuera = r.bottom < 0; // al bajar, el PC sale por arriba y no hay nada que dibujar
+    aLaVista = !fuera && r.left + x / W * r.width > 0;
   };
 
   /* 30 cuadros por segundo, y solo mientras algo se mueve */
@@ -306,7 +312,7 @@
   atlas.src = M.atlas;
 
   addEventListener('pointermove', e => {
-    if (!viva || !e.isTrusted || e.pointerType !== 'mouse') return;
+    if (!viva || fuera || !e.isTrusted || e.pointerType !== 'mouse') return;
     if (e.target.closest?.('#vidrio')) { // en la pantalla manda el escritorio: se sueltan las teclas
       if (encima) { encima = 0; pedir(); }
       mouse = null;
@@ -333,6 +339,7 @@
     pedir();
   }).observe(cuerpo, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', ajustar);
+  document.querySelector('#hoja').addEventListener('scroll', () => { const v = aLaVista; asomado(); if (aLaVista && !v) pedir(); }, { passive: true });
   pc.addEventListener('transitionend', e => { if (e.target === pc) ajustar(); });
   /* escritorio.js ubica el PC después de que este archivo parte: si cambia de lugar sin animación, se mide de nuevo */
   new MutationObserver(() => { if (!pc.getAnimations().length) ajustar(); }).observe(pc, { attributes: true, attributeFilter: ['style'] });

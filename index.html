@@ -10,7 +10,7 @@
   <link rel="preload" as="image" href="images/cielo.webp">
   <link rel="preload" as="image" href="images/pc-ps1.webp?v=2" media="(min-width: 681px)">
   <link rel="preload" as="image" href="images/pc-ps1-movil.webp?v=2" media="(max-width: 680px)">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body class="tapizado gatito">
 
@@ -22,6 +22,8 @@
     <a href="https://instagram.com/mediamplifier" target="_blank" rel="noopener">instagram</a>
   </header>
 
+  <!-- Lo que se desliza sobre el cielo: primero el PC y, al bajar, el texto. -->
+  <div id="hoja">
   <main id="mesa">
     <!-- La escena mide 2000 × 1414, igual que el render. escritorio.js la escala y la mueve como una cámara. -->
     <div id="pc">
@@ -128,8 +130,13 @@
     <p id="pista">Toca la pantalla</p>
   </main>
 
+  <section id="texto">
+    <p>Soy Martín Abelli Ossandón, diseñador gráfico de la Universidad Finis&nbsp;Terrae. Trabajo desde Santiago de Chile y&nbsp;me muevo entre el diseño editorial, el&nbsp;branding y&nbsp;el&nbsp;<span>UX/UI</span>.</p>
+  </section>
+  </div>
+
   <script src="ps1-datos.js?v=3"></script>
-  <script src="ps1.js?v=4"></script>
-  <script src="escritorio.js?v=19"></script>
+  <script src="ps1.js?v=6"></script>
+  <script src="escritorio.js?v=21"></script>
 </body>
 </html>

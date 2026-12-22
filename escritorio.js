@@ -144,10 +144,14 @@
   for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'click', 'dblclick', 'contextmenu']) addEventListener(t, traducir, true);
   cristal.addEventListener('pointerleave', () => { sobre?.classList.remove('sobre'); bajo = sobre = null; });
   cristal.addEventListener('wheel', e => {
+    if (e.ctrlKey) return; // es el zoom del navegador
     for (let n = detras(e).el; n && n !== vidrio; n = n.parentElement) {
-      if ((n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth) && /auto|scroll/.test(getComputedStyle(n).overflow)) return n.scrollBy(e.deltaX, e.deltaY);
+      if ((n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth) && /auto|scroll/.test(getComputedStyle(n).overflow)) {
+        e.preventDefault(); // se mueve la ventana, no la página
+        return n.scrollBy(e.deltaX, e.deltaY);
+      }
     }
-  }, { passive: true });
+  }, { passive: false });
 
   // El reflejo flota delante de la imagen: se corre al mover el mouse, y la imagen no.
   if (!calma) document.addEventListener('pointermove', e => {
@@ -156,21 +160,50 @@
     vidrio.style.setProperty('--ry', ((.5 - e.clientY / innerHeight) * 26).toFixed(1) + 'px');
   });
 
+  /* ── Al bajar ──
+     El PC sube y sale, el cielo se queda, y llega el texto. El 35 % extra del PC lo mueve style.css; aquí va el
+     respaldo para los navegadores que no atan animaciones al scroll. */
+  const hoja = $('#hoja'), mesa = $('#mesa'), texto = $('#texto');
+  const EXTRA = .35;
+  let bajado = 0, alto = cuerpo.clientHeight;
+  const atado = window.CSS?.supports('animation-timeline: scroll()');
+  hoja.addEventListener('scroll', () => {
+    bajado = hoja.scrollTop;
+    if (!atado && !calma) mesa.style.transform = bajado > 0 ? `translateY(${-EXTRA * Math.min(bajado, alto)}px)` : '';
+  }, { passive: true });
+
+  // Acercarse con la página a medio bajar: la hoja vuelve arriba de una vez y la cámara parte desde donde se veía el PC.
+  function volverArriba() {
+    if (!hoja.scrollTop) return () => {};
+    const antes = pc.getBoundingClientRect().top, t = texto.getBoundingClientRect().top, forma = getComputedStyle(pc).transform;
+    hoja.scrollTop = bajado = 0; // antes de la clase «cerca»: después la hoja no baja, y al salir recordaría dónde estaba
+    mesa.style.transform = '';
+    return () => {
+      pc.classList.remove('mueve');
+      pc.style.transform = `translateY(${antes - pc.getBoundingClientRect().top}px) ${forma}`;
+      texto.animate([{ transform: `translateY(${t - texto.getBoundingClientRect().top}px)` }, { transform: 'none' }], { duration: calma ? 0 : 950, easing: 'cubic-bezier(.62, .02, .16, 1)' });
+      pc.getBoundingClientRect(); // fija la partida antes de que empiece el viaje
+    };
+  }
+
   /* ── Cámara ── */
   const barraAlto = () => $('#barra').offsetHeight;
 
   function encuadrar(animar) {
     const vw = cuerpo.clientWidth, vh = cuerpo.clientHeight;
+    cuerpo.style.setProperty('--alto', vh + 'px');
     compacto = Math.min(vw, vh) < 600;
     cuerpo.classList.toggle('compacto', compacto);
     $('meta[name=theme-color]').content = compacto && cerca ? '#c0c0c0' : '#5ba3ff'; // la barra del navegador
+    // con la pantalla a lo ancho el PC queda más cerca de los textos de arriba y se baja un poco; parada va justo al medio
+    const arriba = vw < vh ? 44 : 58, abajo = 88 - arriba, centro = CUERPO.x + CUERPO.w / 2;
+    const lejos = Math.min(vw / 1768, (vh - arriba - abajo) / CUERPO.h * .8); // 1768: el PC con aire a los lados
+    // en teléfono va solo el PC, al centro; tampoco va el cenicero donde quedaría cortado (tableta parada)
+    cuerpo.classList.toggle('sin-cenicero', compacto || vw / 2 / lejos < centro - CENICERO + 20);
     let cx, cy;
     if (!cerca) {
-      const arriba = 58, abajo = 30;
-      const borde = 60, derecha = CUERPO.x + CUERPO.w; // borde: aire a los lados
-      escala = Math.min(vw / (derecha - CENICERO + borde * 2), (vh - arriba - abajo) / CUERPO.h * .8);
-      // al medio va el PC; si así el cenicero queda cortado, se corre lo justo para que entre
-      cx = Math.min(CUERPO.x + CUERPO.w / 2, CENICERO - borde + vw / 2 / escala);
+      escala = lejos;
+      cx = centro;
       cy = CUERPO.y + CUERPO.h / 2 - (arriba - abajo) / 2 / escala;
       $('#pista').style.setProperty('--base', vh / 2 + (CUERPO.y + CUERPO.h - cy) * escala + 'px'); // dónde termina el PC
     } else {
@@ -220,9 +253,11 @@
   async function mover(a, viaje = true) { // sin viaje, la cámara ya aparece en su lugar
     if (a === cerca) return;
     const mio = ++turno;
+    const partir = volverArriba();
     cerca = a;
     cerrarMenus();
     cuerpo.classList.toggle('cerca', cerca);
+    partir();
     sellar();
     const lupa = $('#lupa');
     lupa.title = cerca ? 'Alejar' : 'Acercar';
@@ -242,7 +277,10 @@
   }
 
   addEventListener('resize', () => {
-    const antes = compacto;
+    const antes = compacto, eraAlto = alto;
+    alto = cuerpo.clientHeight;
+    // al girar el teléfono se sigue viendo lo mismo: el PC o el texto
+    if (bajado) hoja.scrollTop = bajado = bajado < eraAlto ? bajado / eraAlto * alto : alto + bajado - eraAlto;
     encuadrar(false);
     medir();
     if (compacto || antes !== compacto) organizar();
@@ -997,6 +1035,16 @@
       if (avance > 10 && avance + desvio * 3 < menor) { menor = avance + desvio * 3; mejor = li; }
     });
     if (mejor) { elegir(mejor.firstElementChild); mejor.firstElementChild.focus(); }
+  });
+
+  // Bajar y subir con el teclado, si nadie más ocupó la tecla
+  addEventListener('keydown', e => {
+    if (cerca || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.activeElement !== cuerpo) return;
+    const pagina = alto * .9;
+    const salto = { ArrowDown: 90, ArrowUp: -90, PageDown: pagina, PageUp: -pagina, ' ': e.shiftKey ? -alto : alto, Home: -1e6, End: 1e6 }[e.key];
+    if (!salto) return;
+    e.preventDefault();
+    hoja.scrollBy({ top: salto, behavior: calma ? 'auto' : 'smooth' });
   });
 
   /* ── Encendido ── */
