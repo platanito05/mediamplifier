@@ -169,8 +169,45 @@
   const atado = window.CSS?.supports('animation-timeline: scroll()');
   hoja.addEventListener('scroll', () => {
     bajado = hoja.scrollTop;
+    texto.classList.toggle('visto', bajado > alto * .3); // el parpadeo descansa cuando el texto no se ve
     if (!atado && !calma) mesa.style.transform = bajado > 0 ? `translateY(${-EXTRA * Math.min(bajado, alto)}px)` : '';
   }, { passive: true });
+
+  /* El texto se comba como la pantalla. Son pocas líneas y quedan cerca del centro, donde un tubo casi no curva:
+     por eso aquí la curva es aparte. Va letra por letra: cada línea sigue su arco y las letras giran apenas con ella,
+     todas del mismo porte.
+     El párrafo de verdad queda debajo, transparente, para seleccionarlo, para los lectores de pantalla y buscadores.
+     Las letras van dos veces: atrás solo su halo y delante la tinta, así el halo de una no aclara a la vecina. */
+  const COMBA = { x: .03, y: .2, giro: .022 }; // giro: lo más que se inclina una letra, en radianes; con más, MEDIAMPLIFIER se ve chueco
+  const parrafo = $('p', texto), combado = crea('div');
+  combado.id = 'combado';
+  combado.setAttribute('aria-hidden', 'true');
+  parrafo.after(combado);
+  function combarTexto() {
+    const caja = parrafo.getBoundingClientRect(), mx = (caja.left + caja.right) / 2, my = (caja.top + caja.bottom) / 2;
+    const nodos = document.createTreeWalker(parrafo, NodeFilter.SHOW_TEXT), r = document.createRange(), letras = [];
+    while (nodos.nextNode()) {
+      const nodo = nodos.currentNode, peso = getComputedStyle(nodo.parentNode).fontWeight;
+      [...nodo.data].forEach((letra, i) => {
+        if (!letra.trim()) return;
+        r.setStart(nodo, i);
+        r.setEnd(nodo, i + 1);
+        const l = r.getBoundingClientRect();
+        letras.push({ letra, peso, w: l.width, h: l.height, x: (l.left + l.right) / 2 - mx, y: (l.top + l.bottom) / 2 - my });
+      });
+    }
+    const medio = Math.max(...letras.map(l => Math.abs(l.x))), tope = Math.max(...letras.map(l => Math.abs(l.y))) || 1;
+    const comba = Math.min(COMBA.y, COMBA.giro * medio / 2 / tope), capa = crea('div');
+    for (const { letra, peso, w, h, x, y } of letras) {
+      const ex = 1 / (1 + COMBA.x * ((y / tope) ** 2 - .5)), t = x * ex / medio, ey = 1 / (1 + comba * (t * t - .5));
+      const giro = Math.atan(-2 * y * comba * t / medio * ey * ey), i = crea('i');
+      i.textContent = letra;
+      i.style.cssText = `width:${w}px;height:${h}px;line-height:${h}px;font-weight:${peso};transform:translate(${x * ex - w / 2}px,${y * ey - h / 2}px) rotate(${giro}rad)`;
+      capa.append(i);
+    }
+    combado.replaceChildren(capa.cloneNode(true), capa);
+    texto.classList.add('curvo');
+  }
 
   // Acercarse con la página a medio bajar: la hoja vuelve arriba de una vez y la cámara parte desde donde se veía el PC.
   function volverArriba() {
@@ -283,6 +320,7 @@
     if (bajado) hoja.scrollTop = bajado = bajado < eraAlto ? bajado / eraAlto * alto : alto + bajado - eraAlto;
     encuadrar(false);
     medir();
+    combarTexto();
     if (compacto || antes !== compacto) organizar();
     if (compacto) ventanas.forEach(v => v.ajustar?.()); // al girar el teléfono, el trabajo vuelve a caber entero
     volar();
@@ -1089,6 +1127,7 @@
   /* ── Inicio ── */
   encuadrar(false);
   medir();
+  combarTexto();
   organizar();
   const pedido = parseInt(params.get('project'), 10);
   const directo = archivos.find(a => a.proyecto === pedido);

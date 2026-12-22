@@ -59,11 +59,25 @@ body {
   padding: 72px max(28px, env(safe-area-inset-right)) 72px max(28px, env(safe-area-inset-left));
   transition: opacity .4s .3s;
 }
-#texto p {
-  max-width: 31em; text-align: center; text-wrap: balance;
-  font-size: clamp(17px, 10px + 1.05vw, 28px); line-height: 1.32; font-weight: 400; letter-spacing: -.01em;
-  text-shadow: var(--halo);
+/* El texto también sale de un tubo: escritorio.js lo comba en #combado, los colores no calzan perfecto y las
+   líneas de barrido lo cortan apenas. Todo va en las letras; el cielo pasa entre medio, sin efecto. */
+#texto > div { position: relative; }
+#texto p, #combado {
+  text-align: center; font-size: clamp(17px, 10px + 1.05vw, 28px); line-height: 1.32; font-weight: 400; letter-spacing: -.01em;
 }
+#texto p { max-width: 26em; text-wrap: balance; text-shadow: var(--halo); }
+#texto.curvo p { color: transparent; text-shadow: none; }
+#texto p::selection, #texto p ::selection { background: rgb(255 255 255 / .45); }
+#combado {
+  position: absolute; inset: -30px -28px; pointer-events: none; user-select: none; -webkit-user-select: none;
+  -webkit-mask: repeating-linear-gradient(#000 0, rgb(0 0 0 / .58) 1.5px, #000 3px);
+  mask: repeating-linear-gradient(#000 0, rgb(0 0 0 / .58) 1.5px, #000 3px);
+}
+#combado > div { position: absolute; left: 50%; top: 50%; text-shadow: .9px 0 rgba(255, 30, 60, .6), -.9px 0 rgba(0, 235, 255, .6); }
+#combado > div:first-child { color: transparent; text-shadow: var(--halo); }
+#combado i { position: absolute; left: 0; top: 0; font-style: normal; white-space: pre; }
+#texto.visto > div { animation: titilar 5.3s linear infinite; }
+#texto b { font-weight: 700; }
 #texto span { white-space: nowrap; } /* que «UX/UI» no se corte en la barra */
 .cerca #texto { opacity: 0; transition: opacity .2s; }
 
@@ -391,5 +405,5 @@ body:not(.cerca) #cristal { touch-action: pan-y; } /* en tableta también se baj
   #pc.mueve { transition: none; }
   body:not(.cerca) #mesa { animation: none; }
   .apagando #tubo, .encendiendo #tubo { animation-duration: .01s; }
-  #fosforo, #fosforo::after { animation: none; }
+  #fosforo, #fosforo::after, #texto.visto > div { animation: none; }
 }
